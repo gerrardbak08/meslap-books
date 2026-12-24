@@ -1,13 +1,12 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BookCover } from "@/components/book-cover";
+import { BookProgress, StartReading } from "@/components/book-progress";
 import { ChapterList } from "@/components/chapter-list";
-import { CoverArt } from "@/components/cover-art";
-import { PageShell } from "@/components/page-shell";
-import { StartReading } from "@/components/start-reading";
+import { buttonVariants } from "@/components/ui/button";
 import { getBook, getCatalog } from "@/lib/books";
-import { shelfKind } from "@/lib/shelves";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -28,41 +27,36 @@ export default async function BookPage({ params }: Props) {
   if (!book || !first) notFound();
 
   return (
-    <PageShell>
-      <header
-        data-shelf={shelfKind(book.series)}
-        className="relative overflow-hidden bg-cover pt-safe text-cover-foreground"
-      >
-        <CoverArt
-          motif={book.motif}
-          className="absolute right-0 bottom-0 h-72 w-48 text-cover-shape"
-        />
-        <div className="relative">
-          <div className="flex h-bar items-center px-2">
-            <Link
-              href="/"
-              aria-label="서재로"
-              className="flex size-11 items-center justify-center rounded-lg focus-visible:outline-cover-foreground"
-            >
-              <ChevronLeft aria-hidden className="size-6" />
+    <>
+      <main className="mx-auto max-w-app pb-28">
+        <div className="bg-surface pt-safe">
+          <div className="flex h-bar items-center justify-between px-2">
+            <Link href="/" aria-label="서재로" className={buttonVariants({ variant: "ghost", size: "icon" })}>
+              <ChevronLeft aria-hidden className="size-7" />
+            </Link>
+            <Link href="/search" aria-label="검색" className={buttonVariants({ variant: "ghost", size: "icon" })}>
+              <Search aria-hidden className="size-6" />
             </Link>
           </div>
-          <div className="px-5 pt-2 pb-6">
-            <h1 className="max-w-72 font-book text-3xl leading-tight font-bold text-balance">{book.title}</h1>
-            <p className="mt-3 max-w-60">{book.subtitle}</p>
-            <p className="mt-1">박상혁 목사</p>
-            <StartReading slug={book.slug} firstId={first.id} />
-          </div>
+          <BookCover slug={book.slug} title="" eager className="mx-auto w-44" />
+          <div className="h-6" />
         </div>
-      </header>
-      <ChapterList
-        slug={book.slug}
-        chapters={book.chapters.map(({ number, title, articles }) => ({
-          number,
-          title,
-          articles: articles.map((article) => ({ id: article.id, title: article.title })),
-        }))}
-      />
-    </PageShell>
+        <header className="border-b-8 border-surface px-5 pt-5 pb-5">
+          <h1 className="text-2xl leading-snug font-extrabold tracking-tight">{book.title}</h1>
+          <p className="mt-1.5 text-muted-foreground">{book.subtitle}</p>
+          <p className="text-muted-foreground">박상혁 지음</p>
+          <BookProgress slug={book.slug} count={book.count} />
+        </header>
+        <ChapterList
+          slug={book.slug}
+          chapters={book.chapters.map(({ number, title, articles }) => ({
+            number,
+            title,
+            articles: articles.map((article) => ({ id: article.id, title: article.title })),
+          }))}
+        />
+      </main>
+      <StartReading slug={book.slug} firstId={first.id} />
+    </>
   );
 }

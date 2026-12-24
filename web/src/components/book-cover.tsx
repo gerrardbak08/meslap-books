@@ -1,17 +1,19 @@
-import { CoverArt } from "@/components/cover-art";
-import { shelfKind } from "@/lib/shelves";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-type Props = { title: string; series: string; motif: string; className?: string };
+type Props = { slug: string; title: string; className?: string; eager?: boolean };
 
-export function BookCover({ title, series, motif, className }: Props) {
+/** 글이나 버튼 곁에 제목이 이미 있으면 title을 비워 두 번 읽히지 않게 한다. */
+export function BookCover({ slug, title, className, eager }: Props) {
   return (
-    <span
-      data-shelf={shelfKind(series)}
-      className={cn("book-cover relative block aspect-2/3 overflow-hidden rounded-sm bg-cover text-cover-foreground", className)}
-    >
-      <CoverArt motif={motif} className="absolute inset-0 size-full text-cover-shape" />
-      <span className="book-cover-title relative block font-book font-bold">{title}</span>
-    </span>
+    <Image
+      src={`/covers/${slug}.webp`}
+      alt={title}
+      width={480}
+      height={720}
+      unoptimized
+      priority={eager}
+      className={cn("book-cover h-auto shrink-0 rounded-sm bg-surface", className)}
+    />
   );
 }

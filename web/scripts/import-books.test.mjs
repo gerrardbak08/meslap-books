@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { contentDir, convertBlock, decode, readLegacyBook, readLegacyCatalog } from "./import-books.mjs";
@@ -38,4 +38,10 @@ test("모든 책의 글과 본문이 원본과 한 글자도 다르지 않다", 
       assert.deepEqual(now[i].blocks.flatMap(textOf), article.blocks.flatMap(textOf).map(unescape), article.id);
     });
   }
+});
+
+test("모든 책에 표지가 있다", async () => {
+  const covers = await readdir(path.join(contentDir, "../public/covers"));
+  const slugs = (await readJson("catalog.json")).map(({ slug }) => `${slug}.webp`);
+  assert.deepEqual(covers.toSorted(), slugs.toSorted());
 });

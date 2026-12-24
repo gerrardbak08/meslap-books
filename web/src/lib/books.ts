@@ -35,7 +35,6 @@ const catalogSchema = z.array(
     series: z.string(),
     title: z.string(),
     subtitle: z.string(),
-    motif: z.string(),
     count: z.number(),
   }),
 );

@@ -1,61 +1,110 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, List, Type, X } from "lucide-react";
+import { Bookmark as BookmarkIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type MouseEvent,
   type ReactNode,
   type TouchEvent,
 } from "react";
+import { BottomSheet } from "@/components/bottom-sheet";
+import { MarkSheet } from "@/components/mark-sheet";
+import { ReaderMenu } from "@/components/reader-menu";
 import { ReadingSettings } from "@/components/reading-settings";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { markFinished, readingStore, settingsStore } from "@/lib/storage";
-import { cn } from "@/lib/utils";
+import { SelectionBar } from "@/components/selection-bar";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  addBookmark,
+  markFinished,
+  newId,
+  readingStore,
+  recordsStore,
+  removeBookmarks,
+  saveMark,
+  settingsStore,
+  type Location,
+  type Mark,
+} from "@/lib/storage";
+import { firstLocation, rectOf, selectedSegments } from "@/lib/text-position";
 
 const SWIPE_DISTANCE = 40;
+/** 글자를 고르는 동안 바뀌는 선택이 멈추기를 기다리는 시간 */
+const SELECTION_SETTLE = 150;
 
 /** 앞 글로 되돌아갈 때는 그 글의 마지막 쪽에서 시작한다. */
 let startAtEnd = false;
+
+/** 검색 결과와 내 기록에서 온 주소의 `?at=문단:글자`를 한 번 읽고 지운다. */
+function takeTarget(): Location | null {
+  const [, unit, offset] = /[?&]at=([\w.]+):(\d+)/.exec(window.location.search) ?? [];
+  if (!unit) return null;
+  window.history.replaceState(null, "", window.location.pathname);
+  return { unit, offset: Number(offset) };
+}
 
 type Props = {
   slug: string;
   bookTitle: string;
   id: string;
   title: string;
+  chapterTitle: string;
   prevId?: string;
   nextId?: string;
   children: ReactNode;
 };
 
-export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }: Props) {
+export function Reader({ slug, bookTitle, id, title, chapterTitle, prevId, nextId, children }: Props) {
   const router = useRouter();
   const { mode, size, font } = settingsStore.use();
   const viewRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const progress = useRef<number | null>(null);
+  /** 특정 글자를 보러 왔으면, 쪽을 다시 나눠도 그 글자가 있는 쪽을 보여 준다. */
+  const target = useRef<Location | null>(null);
   /** 글꼴이 다 실리기 전에 생기는 스크롤은 읽은 위치로 기록하지 않는다. */
   const restoring = useRef(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const [page, setPage] = useState({ index: 0, count: 1 });
   const [percent, setPercent] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [selection, setSelection] = useState<ReturnType<typeof selectedSegments>>(null);
+  const [editing, setEditing] = useState<{ mark: Mark; isNew: boolean } | null>(null);
+  const [bookmarksHere, setBookmarksHere] = useState<string[]>([]);
+  const allBookmarks = recordsStore.use().bookmarks;
+  const bookmarks = useMemo(
+    () => allBookmarks.filter((bookmark) => bookmark.slug === slug && bookmark.articleId === id),
+    [allBookmarks, slug, id],
+  );
 
   const record = useCallback(
     (value: number, atEnd: boolean) => {
       progress.current = value;
       setPercent(Math.round(value * 100));
-      readingStore.update((current) => ({ ...current, last: { slug, id, bookTitle, title, progress: value } }));
+      const place = { slug, id, bookTitle, title, progress: value };
+      readingStore.update((current) => ({
+        ...current,
+        last: place,
+        places: { ...current.places, [slug]: place },
+      }));
       if (atEnd) markFinished(slug, id);
     },
     [slug, id, bookTitle, title],
   );
+
+  const pageOf = useCallback((rect: DOMRect) => {
+    const view = viewRef.current;
+    const content = contentRef.current;
+    if (!view || !content) return 0;
+    return Math.floor((rect.left - content.getBoundingClientRect().left + 1) / view.clientWidth);
+  }, []);
 
   const showPage = useCallback(
     (index: number, count: number, at = count > 1 ? index / (count - 1) : 1) => {
@@ -84,8 +133,11 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
     if (!view || !content) return;
 
     if (progress.current === null) {
-      const last = readingStore.get().last;
-      progress.current = startAtEnd ? 1 : last?.slug === slug && last.id === id ? last.progress : 0;
+      const { last, places } = readingStore.get();
+      // 처음 읽는 사람에게는 메뉴가 어디 있는지 한 번 보여 준다.
+      if (!last) setMenuOpen(true);
+      target.current = takeTarget();
+      progress.current = startAtEnd ? 1 : places[slug]?.id === id ? places[slug].progress : 0;
       startAtEnd = false;
     }
 
@@ -96,13 +148,16 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
       width = view.clientWidth;
       height = view.clientHeight;
       const at = progress.current ?? 0;
+      const rect = target.current && rectOf(content, target.current);
       if (mode === "page") {
         view.scrollTop = 0;
         const count = Math.max(1, Math.ceil((content.scrollWidth - 1) / width));
-        showPage(Math.round(at * (count - 1)), count, at);
+        if (rect) showPage(Math.min(pageOf(rect), count - 1), count);
+        else showPage(Math.round(at * (count - 1)), count, at);
       } else {
         content.style.transform = "";
-        view.scrollTop = at * (view.scrollHeight - view.clientHeight);
+        const top = rect && rect.top - view.getBoundingClientRect().top + view.scrollTop - rect.height;
+        view.scrollTop = top ?? at * (view.scrollHeight - view.clientHeight);
         setPercent(Math.round(at * 100));
       }
     };
@@ -114,6 +169,7 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
     const finishRestoring = () => {
       if (!active || !restoring.current) return;
       restoring.current = false;
+      target.current = null;
       recordScroll();
     };
 
@@ -134,7 +190,7 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
       view.removeEventListener("wheel", finishRestoring);
       observer.disconnect();
     };
-  }, [mode, size, font, slug, id, showPage, recordScroll]);
+  }, [mode, size, font, slug, id, pageOf, showPage, recordScroll]);
 
   const openArticle = useCallback(
     (target: string | undefined, atEnd = false) => {
@@ -148,6 +204,8 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
   const turn = useCallback(
     (step: 1 | -1) => {
       const index = page.index + step;
+      target.current = null;
+      setMenuOpen(false);
       if (mode === "scroll" || index >= page.count) openArticle(step === 1 ? nextId : prevId);
       else if (index < 0) openArticle(prevId, true);
       else showPage(index, page.count);
@@ -158,7 +216,7 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
   useEffect(() => {
     if (mode !== "page") return;
     const onKey = (event: KeyboardEvent) => {
-      if (dialogRef.current?.open) return;
+      if (document.querySelector("dialog[open]") || event.target instanceof HTMLInputElement) return;
       if (event.key === "ArrowRight" || event.key === "PageDown") turn(1);
       if (event.key === "ArrowLeft" || event.key === "PageUp") turn(-1);
     };
@@ -166,6 +224,59 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
     return () => window.removeEventListener("keydown", onKey);
   }, [mode, turn]);
 
+  // 글자를 고르면 아래에 형광펜 도구를 띄운다.
+  useEffect(() => {
+    let timer: number;
+    const onChange = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        setSelection(contentRef.current && selectedSegments(contentRef.current));
+      }, SELECTION_SETTLE);
+    };
+    document.addEventListener("selectionchange", onChange);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("selectionchange", onChange);
+    };
+  }, []);
+
+  // 지금 화면에 책갈피가 있는지 본다.
+  useEffect(() => {
+    const view = viewRef.current;
+    const content = contentRef.current;
+    if (!view || !content) return;
+    const box = view.getBoundingClientRect();
+    const visible = bookmarks.filter(({ location }) => {
+      const rect = rectOf(content, location);
+      if (!rect) return false;
+      return mode === "page" ? pageOf(rect) === page.index : rect.bottom > box.top && rect.top < box.bottom;
+    });
+    setBookmarksHere(visible.map((bookmark) => bookmark.id));
+  }, [bookmarks, mode, page, percent, pageOf]);
+
+  const article = { slug, articleId: id, bookTitle, title };
+
+  const toggleBookmark = () => {
+    if (bookmarksHere.length > 0) return removeBookmarks(bookmarksHere);
+    const view = viewRef.current;
+    const content = contentRef.current;
+    if (!view || !content) return;
+    const top = view.getBoundingClientRect().top;
+    const first = firstLocation(content, (rect) =>
+      mode === "page" ? pageOf(rect) >= page.index : rect.top >= top - 1,
+    );
+    if (first) addBookmark({ ...article, ...first, id: newId(), createdAt: Date.now() });
+  };
+
+  const newMark = (color: Mark["color"]): Mark | null =>
+    selection && { ...article, ...selection, id: newId(), color, note: "", createdAt: Date.now() };
+  const clearSelection = () => {
+    window.getSelection()?.removeAllRanges();
+    setSelection(null);
+  };
+
+  /** 고른 글자를 풀려고 누른 것은 쪽 넘김으로 보지 않는다. */
+  const selectingAtPress = useRef(false);
   const hasSelection = () => window.getSelection()?.isCollapsed === false;
 
   const onTouchStart = (event: TouchEvent) => {
@@ -182,39 +293,37 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
     turn(dx < 0 ? 1 : -1);
   };
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (mode !== "page" || hasSelection() || (event.target as Element).closest("a, button")) return;
+    const element = event.target as Element;
+    if (selectingAtPress.current || hasSelection()) return;
+    const markId = element.closest<HTMLElement>("[data-mark]")?.dataset.mark;
+    const mark = markId && recordsStore.get().marks.find((candidate) => candidate.id === markId);
+    if (mark) return setEditing({ mark, isNew: false });
+    if (element.closest("a, button")) return;
+    if (menuOpen) return setMenuOpen(false);
     const box = event.currentTarget.getBoundingClientRect();
     const position = (event.clientX - box.left) / box.width;
-    if (position < 1 / 3) turn(-1);
-    else if (position > 2 / 3) turn(1);
+    if (mode === "page" && position < 1 / 3) turn(-1);
+    else if (mode === "page" && position > 2 / 3) turn(1);
+    else setMenuOpen(true);
   };
 
   const paged = mode === "page";
-  const position = paged ? `${page.index + 1} / ${page.count}` : `${percent}%`;
-  const filled = paged ? (page.count > 1 ? (page.index / (page.count - 1)) * 100 : 100) : percent;
+  const articlePercent = paged ? Math.round(((page.index + 1) / page.count) * 100) : percent;
   const moveTo = (value: number) => {
     const view = viewRef.current;
+    target.current = null;
     if (paged) showPage(value, page.count);
     else if (view) view.scrollTop = (value / 100) * (view.scrollHeight - view.clientHeight);
   };
-  const canGoBack = Boolean(prevId) || (paged && page.index > 0);
-  const canGoOn = Boolean(nextId) || (paged && page.index < page.count - 1);
 
   return (
-    <div className="mx-auto flex h-dvh max-w-app flex-col">
-      <header className="pt-safe">
-        <div className="flex h-bar items-center gap-1 px-2">
-          <Link
-            href={`/books/${slug}`}
-            aria-label="목차"
-            className={buttonVariants({ variant: "ghost", size: "icon" })}
-          >
-            <List aria-hidden className="size-6" />
-          </Link>
-          <p className="min-w-0 flex-1 truncate text-center text-sm text-muted-foreground">{bookTitle}</p>
-          <Button variant="ghost" size="icon" aria-label="읽기 설정" onClick={() => dialogRef.current?.showModal()}>
-            <Type aria-hidden className="size-6" />
-          </Button>
+    <div className="relative mx-auto flex h-dvh max-w-app flex-col">
+      <header className="pt-safe text-xs text-muted-foreground">
+        <div className="flex h-10 items-center justify-between gap-3 px-6.5">
+          <p className="truncate">{chapterTitle}</p>
+          {bookmarksHere.length > 0 && (
+            <BookmarkIcon role="img" aria-label="책갈피한 쪽" className="size-5 shrink-0 fill-accent text-accent" />
+          )}
         </div>
       </header>
 
@@ -225,69 +334,80 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
         data-size={size}
         data-font={font}
         onScroll={paged ? undefined : recordScroll}
+        onPointerDown={() => (selectingAtPress.current = hasSelection())}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
         onClick={onClick}
       >
         <article ref={contentRef} className="reader-content">
           {children}
+          {!paged && (
+            <nav aria-label="다른 글" className="flex gap-2 pt-2 pb-6 font-sans">
+              {prevId && (
+                <Link
+                  href={`/books/${slug}/${prevId}`}
+                  replace
+                  className={buttonVariants({ variant: "secondary", className: "flex-1" })}
+                >
+                  이전 글
+                </Link>
+              )}
+              {nextId && (
+                <Link href={`/books/${slug}/${nextId}`} replace className={buttonVariants({ className: "flex-1" })}>
+                  다음 글
+                </Link>
+              )}
+            </nav>
+          )}
         </article>
       </main>
 
-      <footer className="pb-safe">
-        <div className="flex h-bar items-center px-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={paged ? "이전 쪽" : "이전 글"}
-            disabled={!canGoBack}
-            onClick={() => turn(-1)}
-          >
-            <ChevronLeft aria-hidden className="size-6" />
-          </Button>
-          <input
-            type="range"
-            className="page-slider min-w-0 flex-1"
-            aria-label="읽는 위치"
-            aria-valuetext={position}
-            min={0}
-            max={paged ? page.count - 1 : 100}
-            value={paged ? page.index : percent}
-            style={{ "--filled": `${filled}%` } as CSSProperties}
-            onChange={(event) => moveTo(event.currentTarget.valueAsNumber)}
-          />
-          <output className="w-18 shrink-0 text-center font-mono text-sm text-muted-foreground">{position}</output>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={paged ? "다음 쪽" : "다음 글"}
-            disabled={!canGoOn}
-            onClick={() => turn(1)}
-          >
-            <ChevronRight aria-hidden className="size-6" />
-          </Button>
-        </div>
+      <footer className="pb-safe text-xs text-muted-foreground">
+        <button
+          type="button"
+          aria-label="읽기 메뉴"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(true)}
+          className="flex h-11 w-full items-center justify-between px-6.5 font-mono"
+        >
+          <output>{paged ? `${page.index + 1} / ${page.count}` : `${percent}%`}</output>
+          {paged && <span>{articlePercent}%</span>}
+        </button>
       </footer>
 
-      <dialog
-        ref={dialogRef}
-        aria-label="읽기 설정"
-        onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
-        className={cn(
-          "mx-auto mt-auto mb-0 w-full max-w-app rounded-t-xl border-t bg-background text-foreground",
-          "backdrop:bg-foreground/30",
-        )}
-      >
-        <div className="px-5 pt-3 pb-6">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-bold">읽기 설정</h2>
-            <Button variant="ghost" size="icon" aria-label="닫기" onClick={() => dialogRef.current?.close()}>
-              <X aria-hidden className="size-6" />
-            </Button>
-          </div>
-          <ReadingSettings />
-        </div>
-      </dialog>
+      {menuOpen && !selection && (
+        <ReaderMenu
+          slug={slug}
+          title={title}
+          bookmarked={bookmarksHere.length > 0}
+          onBookmark={toggleBookmark}
+          onSettings={() => dialogRef.current?.showModal()}
+          paged={paged}
+          value={paged ? page.index : percent}
+          max={paged ? page.count - 1 : 100}
+          onMove={moveTo}
+        />
+      )}
+      {selection && !editing && (
+        <SelectionBar
+          onColor={(color) => {
+            const mark = newMark(color);
+            if (mark) saveMark(mark);
+            clearSelection();
+          }}
+          onNote={() => {
+            const mark = newMark("yellow");
+            clearSelection();
+            if (mark) setEditing({ mark, isNew: true });
+          }}
+        />
+      )}
+      {editing && (
+        <MarkSheet key={editing.mark.id} {...editing} onClose={() => setEditing(null)} />
+      )}
+      <BottomSheet ref={dialogRef} title="글자와 배경">
+        <ReadingSettings />
+      </BottomSheet>
     </div>
   );
 }

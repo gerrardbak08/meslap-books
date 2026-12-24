@@ -3,12 +3,12 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-lg text-base font-semibold disabled:opacity-40",
+  "inline-flex items-center justify-center gap-2 rounded-lg text-base font-bold disabled:opacity-40",
   {
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground active:opacity-80",
-        cover: "bg-cover-foreground text-cover active:opacity-80 focus-visible:outline-cover-foreground",
+        secondary: "border bg-background text-foreground active:bg-surface",
         ghost: "text-foreground active:bg-surface",
       },
       size: {

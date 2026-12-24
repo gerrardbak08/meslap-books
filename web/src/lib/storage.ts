@@ -63,16 +63,18 @@ export const settingsStore = createStore<ReaderSettings>("meslap-web:settings", 
   font: "batang",
 });
 
+const positionSchema = z.object({
+  slug: z.string(),
+  id: z.string(),
+  bookTitle: z.string(),
+  title: z.string(),
+  progress: z.number().min(0).max(1),
+});
+
 const readingSchema = z.object({
-  last: z
-    .object({
-      slug: z.string(),
-      id: z.string(),
-      bookTitle: z.string(),
-      title: z.string(),
-      progress: z.number().min(0).max(1),
-    })
-    .nullable(),
+  last: positionSchema.nullable(),
+  /** 책별로 읽던 곳. 검색이나 내 기록에서 다른 책에 다녀와도 남는다. */
+  places: z.record(z.string(), positionSchema).default({}),
   /** 책별로 끝까지 읽은 글의 id */
   finished: z.record(z.string(), z.array(z.string())),
 });
@@ -80,6 +82,7 @@ export type Reading = z.infer<typeof readingSchema>;
 
 export const readingStore = createStore<Reading>("meslap-web:reading", readingSchema, {
   last: null,
+  places: {},
   finished: {},
 });
 
@@ -128,6 +131,8 @@ export const recordsStore = createStore<z.infer<typeof recordsSchema>>("meslap-w
   marks: [],
   bookmarks: [],
 });
+
+export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 export function saveMark(mark: Mark) {
   recordsStore.update((current) => ({

@@ -70,7 +70,6 @@ async function main() {
       series: plain(meta.series),
       title: plain(meta.title),
       subtitle: plain(meta.subtitle),
-      motif: meta.coverMotif,
       count: chapters.reduce((sum, chapter) => sum + chapter.articles.length, 0),
     });
   }
