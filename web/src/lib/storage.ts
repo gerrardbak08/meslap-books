@@ -90,3 +90,70 @@ export function markFinished(slug: string, id: string) {
     return { ...current, finished: { ...current.finished, [slug]: [...ids, id] } };
   });
 }
+
+const locationSchema = z.object({ unit: z.string(), offset: z.number().int().min(0) });
+export type Location = z.infer<typeof locationSchema>;
+
+const articleRefSchema = z.object({
+  slug: z.string(),
+  articleId: z.string(),
+  bookTitle: z.string(),
+  title: z.string(),
+});
+export type ArticleRef = z.infer<typeof articleRefSchema>;
+
+export const MARK_COLORS = ["yellow", "green", "pink"] as const;
+
+const markSchema = articleRefSchema.extend({
+  id: z.string(),
+  color: z.enum(MARK_COLORS),
+  segments: z.array(z.object({ unit: z.string(), start: z.number(), end: z.number() })).min(1),
+  text: z.string(),
+  note: z.string(),
+  createdAt: z.number(),
+});
+export type Mark = z.infer<typeof markSchema>;
+
+const bookmarkSchema = articleRefSchema.extend({
+  id: z.string(),
+  location: locationSchema,
+  excerpt: z.string(),
+  createdAt: z.number(),
+});
+export type Bookmark = z.infer<typeof bookmarkSchema>;
+
+const recordsSchema = z.object({ marks: z.array(markSchema), bookmarks: z.array(bookmarkSchema) });
+
+export const recordsStore = createStore<z.infer<typeof recordsSchema>>("meslap-web:records", recordsSchema, {
+  marks: [],
+  bookmarks: [],
+});
+
+export function saveMark(mark: Mark) {
+  recordsStore.update((current) => ({
+    ...current,
+    marks: current.marks.some(({ id }) => id === mark.id)
+      ? current.marks.map((old) => (old.id === mark.id ? mark : old))
+      : [...current.marks, mark],
+  }));
+}
+
+export function removeMark(id: string) {
+  recordsStore.update((current) => ({ ...current, marks: current.marks.filter((mark) => mark.id !== id) }));
+}
+
+export function addBookmark(bookmark: Bookmark) {
+  recordsStore.update((current) => ({ ...current, bookmarks: [...current.bookmarks, bookmark] }));
+}
+
+export function removeBookmarks(ids: string[]) {
+  recordsStore.update((current) => ({
+    ...current,
+    bookmarks: current.bookmarks.filter(({ id }) => !ids.includes(id)),
+  }));
+}
+
+/** 글의 특정 위치를 여는 주소. 읽기 화면이 `at`을 읽고 그 쪽으로 이동한다. */
+export function articleHref(slug: string, articleId: string, at?: Location) {
+  return `/books/${slug}/${articleId}${at ? `?at=${at.unit}:${at.offset}` : ""}`;
+}
