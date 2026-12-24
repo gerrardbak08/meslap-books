@@ -1,0 +1,106 @@
+[
+  {
+    "slug": "spirit-guide",
+    "series": "복된 삶 시리즈 · 제1권",
+    "title": "성령의 인도하심을 따라가는 복된 삶의 지침",
+    "subtitle": "로마서 8장, 성령을 따라 사는 열 걸음",
+    "motif": "dove",
+    "count": 10
+  },
+  {
+    "slug": "spirit-secret",
+    "series": "복된 삶 시리즈 · 제2권",
+    "title": "성령의 인도하심을 따라가는 복된 삶의 비결",
+    "subtitle": "분별·말씀·기도로 길을 밝히는 여덟 비결",
+    "motif": "lamp",
+    "count": 8
+  },
+  {
+    "slug": "blessed-church",
+    "series": "복된 교회 시리즈",
+    "title": "예수 이름의 권세가 흐르는 복된 교회",
+    "subtitle": "돌아섬과 회개, 그리고 믿음의 갱신",
+    "motif": "flame",
+    "count": 13
+  },
+  {
+    "slug": "blessed-family",
+    "series": "복된 가정 시리즈",
+    "title": "하나님이 기뻐하시는 복된 가정",
+    "subtitle": "말씀 위에 세우는 가정의 길",
+    "motif": "home",
+    "count": 13
+  },
+  {
+    "slug": "prayer",
+    "series": "복된 삶 시리즈",
+    "title": "기도, 주님과의 소통",
+    "subtitle": "응답을 넘어 동행으로",
+    "motif": "hands",
+    "count": 33
+  },
+  {
+    "slug": "bible-guide",
+    "series": "조직신학 길잡이",
+    "title": "말씀 앞에 서다",
+    "subtitle": "성경을 어떻게 읽을 것인가",
+    "motif": "book",
+    "count": 25
+  },
+  {
+    "slug": "doctrine-god",
+    "series": "조직신학 · 제1권",
+    "title": "하나님은 어떤 분이신가",
+    "subtitle": "신론 — 삼위일체와 하나님의 속성",
+    "motif": "trinity",
+    "count": 37
+  },
+  {
+    "slug": "doctrine-man",
+    "series": "조직신학 · 제2권",
+    "title": "존귀한 인간, 그리고 죄",
+    "subtitle": "인간론과 죄론",
+    "motif": "dust",
+    "count": 55
+  },
+  {
+    "slug": "doctrine-christ",
+    "series": "조직신학 · 제3권",
+    "title": "예수 그리스도를 아는 지식",
+    "subtitle": "기독론 — 그리스도의 인격과 사역",
+    "motif": "cross",
+    "count": 54
+  },
+  {
+    "slug": "doctrine-salvation",
+    "series": "조직신학 · 제4권",
+    "title": "은혜로 받은 구원",
+    "subtitle": "구원론 — 칭의·성화·견인의 확신",
+    "motif": "anchor",
+    "count": 79
+  },
+  {
+    "slug": "doctrine-spirit",
+    "series": "조직신학 · 제5권",
+    "title": "성령을 따라 사는 삶",
+    "subtitle": "성령론 — 성령의 인격과 사역",
+    "motif": "fire",
+    "count": 55
+  },
+  {
+    "slug": "doctrine-church",
+    "series": "조직신학 · 제6권",
+    "title": "교회를 아는 지식",
+    "subtitle": "교회론 — 교회의 본질과 예배",
+    "motif": "pillar",
+    "count": 37
+  },
+  {
+    "slug": "doctrine-last",
+    "series": "조직신학 · 제7권",
+    "title": "마지막 때와 영원한 소망",
+    "subtitle": "종말론 — 재림·부활·심판",
+    "motif": "star",
+    "count": 4
+  }
+]

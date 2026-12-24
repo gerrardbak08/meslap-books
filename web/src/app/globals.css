@@ -1,0 +1,178 @@
+@import "tailwindcss";
+
+/* 모든 색과 크기는 여기에서만 정한다. 규칙은 DESIGN.md 참고. */
+:root {
+  color-scheme: light;
+  --background: oklch(0.99 0 0);
+  --surface: oklch(0.965 0.004 157);
+  --foreground: oklch(0.23 0.01 157);
+  --muted-foreground: oklch(0.5 0.01 157);
+  --border: oklch(0.905 0.005 157);
+  --primary: oklch(0.42 0.09 157);
+  --primary-foreground: oklch(0.99 0 0);
+  --cover-life: oklch(0.42 0.09 157);
+  --cover-community: oklch(0.45 0.07 55);
+  --cover-doctrine: oklch(0.38 0.07 265);
+  --cover-foreground: oklch(0.98 0 0);
+}
+
+.paper {
+  color-scheme: light;
+  --background: oklch(0.95 0.025 85);
+  --surface: oklch(0.915 0.032 85);
+  --foreground: oklch(0.29 0.03 70);
+  --muted-foreground: oklch(0.47 0.035 75);
+  --border: oklch(0.86 0.04 85);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.19 0.004 157);
+  --surface: oklch(0.245 0.006 157);
+  --foreground: oklch(0.88 0.005 157);
+  --muted-foreground: oklch(0.7 0.008 157);
+  --border: oklch(0.325 0.006 157);
+  --primary: oklch(0.77 0.1 157);
+  --primary-foreground: oklch(0.19 0.004 157);
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-cover-life: var(--cover-life);
+  --color-cover-community: var(--cover-community);
+  --color-cover-doctrine: var(--cover-doctrine);
+  --color-cover-foreground: var(--cover-foreground);
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --font-mono: "DM Mono", ui-monospace, monospace;
+  --container-app: 40rem;
+  --spacing-bar: 3.5rem;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+  }
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 읽기 화면 본문 */
+.reader {
+  --gutter: 1.5rem;
+  container-type: size;
+  position: relative;
+  overflow-x: clip;
+}
+
+.reader[data-size="0"] { --reader-size: 1rem; }
+.reader[data-size="1"] { --reader-size: 1.125rem; }
+.reader[data-size="2"] { --reader-size: 1.25rem; }
+.reader[data-size="3"] { --reader-size: 1.4375rem; }
+.reader[data-size="4"] { --reader-size: 1.625rem; }
+
+.reader[data-mode="scroll"] {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.reader[data-mode="page"] {
+  overflow-y: clip;
+  touch-action: pinch-zoom;
+}
+
+.reader-content {
+  padding: 1.5rem var(--gutter);
+  font-size: var(--reader-size);
+  line-height: 1.8;
+}
+
+.reader[data-mode="page"] .reader-content {
+  height: 100cqh;
+  column-width: calc(100cqw - var(--gutter) * 2);
+  column-gap: calc(var(--gutter) * 2);
+  column-fill: auto;
+  transition: transform 180ms ease-out;
+}
+
+.reader-content > * + * {
+  margin-top: 1em;
+}
+
+.reader-content :is(h1, h2, h3) {
+  break-after: avoid;
+  break-inside: avoid;
+  line-height: 1.4;
+}
+
+.reader-content h1 {
+  font-size: 1.5em;
+  font-weight: 700;
+}
+
+.reader-content h2 {
+  margin-top: 2em;
+  font-size: 1.2em;
+  font-weight: 700;
+}
+
+.reader-content h3 {
+  margin-top: 1.6em;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.reader-content :is(p, li) {
+  orphans: 2;
+  widows: 2;
+}
+
+.reader-content ul {
+  list-style: disc;
+  padding-left: 1.25em;
+}
+
+.reader-content .scripture {
+  padding: 1em;
+  border-radius: 0.5rem;
+  background: var(--surface);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.reader-content .pull-quote {
+  color: var(--primary);
+  font-weight: 600;
+}
