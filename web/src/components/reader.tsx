@@ -9,6 +9,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent,
   type ReactNode,
   type TouchEvent,
@@ -35,11 +36,13 @@ type Props = {
 
 export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }: Props) {
   const router = useRouter();
-  const { mode, size } = settingsStore.use();
+  const { mode, size, font } = settingsStore.use();
   const viewRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const progress = useRef<number | null>(null);
+  /** 글꼴이 다 실리기 전에 생기는 스크롤은 읽은 위치로 기록하지 않는다. */
+  const restoring = useRef(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const [page, setPage] = useState({ index: 0, count: 1 });
   const [percent, setPercent] = useState(0);
@@ -55,20 +58,20 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
   );
 
   const showPage = useCallback(
-    (index: number, count: number) => {
+    (index: number, count: number, at = count > 1 ? index / (count - 1) : 1) => {
       const view = viewRef.current;
       const content = contentRef.current;
       if (!view || !content) return;
       content.style.transform = `translateX(${-index * view.clientWidth}px)`;
       setPage({ index, count });
-      record(count > 1 ? index / (count - 1) : 1, index === count - 1);
+      record(at, index === count - 1);
     },
     [record],
   );
 
   const recordScroll = useCallback(() => {
     const view = viewRef.current;
-    if (!view) return;
+    if (!view || restoring.current) return;
     const range = view.scrollHeight - view.clientHeight;
     const value = range > 0 ? Math.min(1, Math.max(0, view.scrollTop / range)) : 1;
     record(value, range - view.scrollTop < 8);
@@ -96,19 +99,30 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
       if (mode === "page") {
         view.scrollTop = 0;
         const count = Math.max(1, Math.ceil((content.scrollWidth - 1) / width));
-        showPage(Math.round(at * (count - 1)), count);
+        showPage(Math.round(at * (count - 1)), count, at);
       } else {
         content.style.transform = "";
         view.scrollTop = at * (view.scrollHeight - view.clientHeight);
-        recordScroll();
+        setPercent(Math.round(at * 100));
       }
     };
 
-    layout();
     let active = true;
-    const relayout = () => active && layout();
-    document.fonts.ready.then(relayout);
+    const relayout = () => {
+      if (active && (mode === "page" || restoring.current)) layout();
+    };
+    const finishRestoring = () => {
+      if (!active || !restoring.current) return;
+      restoring.current = false;
+      recordScroll();
+    };
+
+    restoring.current = mode === "scroll";
+    layout();
+    document.fonts.ready.then(relayout).then(finishRestoring);
     document.fonts.addEventListener("loadingdone", relayout);
+    view.addEventListener("pointerdown", finishRestoring);
+    view.addEventListener("wheel", finishRestoring, { passive: true });
     const observer = new ResizeObserver(() => {
       if (view.clientWidth !== width || view.clientHeight !== height) layout();
     });
@@ -116,9 +130,11 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
     return () => {
       active = false;
       document.fonts.removeEventListener("loadingdone", relayout);
+      view.removeEventListener("pointerdown", finishRestoring);
+      view.removeEventListener("wheel", finishRestoring);
       observer.disconnect();
     };
-  }, [mode, size, slug, id, showPage, recordScroll]);
+  }, [mode, size, font, slug, id, showPage, recordScroll]);
 
   const openArticle = useCallback(
     (target: string | undefined, atEnd = false) => {
@@ -174,12 +190,19 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
   };
 
   const paged = mode === "page";
+  const position = paged ? `${page.index + 1} / ${page.count}` : `${percent}%`;
+  const filled = paged ? (page.count > 1 ? (page.index / (page.count - 1)) * 100 : 100) : percent;
+  const moveTo = (value: number) => {
+    const view = viewRef.current;
+    if (paged) showPage(value, page.count);
+    else if (view) view.scrollTop = (value / 100) * (view.scrollHeight - view.clientHeight);
+  };
   const canGoBack = Boolean(prevId) || (paged && page.index > 0);
   const canGoOn = Boolean(nextId) || (paged && page.index < page.count - 1);
 
   return (
     <div className="mx-auto flex h-dvh max-w-app flex-col">
-      <header className="border-b pt-safe">
+      <header className="pt-safe">
         <div className="flex h-bar items-center gap-1 px-2">
           <Link
             href={`/books/${slug}`}
@@ -200,6 +223,7 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
         className="reader min-h-0 flex-1"
         data-mode={mode}
         data-size={size}
+        data-font={font}
         onScroll={paged ? undefined : recordScroll}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
@@ -210,7 +234,7 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
         </article>
       </main>
 
-      <footer className="border-t pb-safe">
+      <footer className="pb-safe">
         <div className="flex h-bar items-center px-2">
           <Button
             variant="ghost"
@@ -221,9 +245,18 @@ export function Reader({ slug, bookTitle, id, title, prevId, nextId, children }:
           >
             <ChevronLeft aria-hidden className="size-6" />
           </Button>
-          <p className="flex-1 text-center font-mono text-sm text-muted-foreground">
-            {paged ? `${page.index + 1} / ${page.count}` : `${percent}%`}
-          </p>
+          <input
+            type="range"
+            className="page-slider min-w-0 flex-1"
+            aria-label="읽는 위치"
+            aria-valuetext={position}
+            min={0}
+            max={paged ? page.count - 1 : 100}
+            value={paged ? page.index : percent}
+            style={{ "--filled": `${filled}%` } as CSSProperties}
+            onChange={(event) => moveTo(event.currentTarget.valueAsNumber)}
+          />
+          <output className="w-18 shrink-0 text-center font-mono text-sm text-muted-foreground">{position}</output>
           <Button
             variant="ghost"
             size="icon"

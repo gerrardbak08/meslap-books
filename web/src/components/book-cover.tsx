@@ -1,55 +1,17 @@
-import {
-  Anchor,
-  Bird,
-  BookOpen,
-  Church,
-  Cross,
-  Flame,
-  FlameKindling,
-  HandHeart,
-  House,
-  Lamp,
-  Star,
-  Triangle,
-  User,
-  type LucideIcon,
-} from "lucide-react";
+import { CoverArt } from "@/components/cover-art";
 import { shelfKind } from "@/lib/shelves";
 import { cn } from "@/lib/utils";
 
-const ICONS: Record<string, LucideIcon> = {
-  dove: Bird,
-  lamp: Lamp,
-  flame: Flame,
-  home: House,
-  hands: HandHeart,
-  book: BookOpen,
-  trinity: Triangle,
-  dust: User,
-  cross: Cross,
-  anchor: Anchor,
-  fire: FlameKindling,
-  pillar: Church,
-  star: Star,
-};
+type Props = { title: string; series: string; motif: string; className?: string };
 
-const COLORS = {
-  life: "bg-cover-life",
-  community: "bg-cover-community",
-  doctrine: "bg-cover-doctrine",
-};
-
-export function BookCover({ series, motif }: { series: string; motif: string }) {
-  const Icon = ICONS[motif] ?? BookOpen;
+export function BookCover({ title, series, motif, className }: Props) {
   return (
     <span
-      aria-hidden
-      className={cn(
-        "flex h-16 w-12 shrink-0 items-center justify-center rounded-sm text-cover-foreground",
-        COLORS[shelfKind(series)],
-      )}
+      data-shelf={shelfKind(series)}
+      className={cn("book-cover relative block aspect-2/3 overflow-hidden rounded-sm bg-cover text-cover-foreground", className)}
     >
-      <Icon className="size-5" strokeWidth={1.75} />
+      <CoverArt motif={motif} className="absolute inset-0 size-full text-cover-shape" />
+      <span className="book-cover-title relative block font-book font-bold">{title}</span>
     </span>
   );
 }

@@ -8,6 +8,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground active:opacity-80",
+        cover: "bg-cover-foreground text-cover active:opacity-80 focus-visible:outline-cover-foreground",
         ghost: "text-foreground active:bg-surface",
       },
       size: {

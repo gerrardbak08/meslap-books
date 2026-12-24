@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 /* 모든 색과 크기는 여기에서만 정한다. 규칙은 DESIGN.md 참고. */
-:root {
+:root,
+.light {
   color-scheme: light;
   --background: oklch(0.99 0 0);
   --surface: oklch(0.965 0.004 157);
@@ -10,9 +11,12 @@
   --border: oklch(0.905 0.005 157);
   --primary: oklch(0.42 0.09 157);
   --primary-foreground: oklch(0.99 0 0);
-  --cover-life: oklch(0.42 0.09 157);
-  --cover-community: oklch(0.45 0.07 55);
-  --cover-doctrine: oklch(0.38 0.07 265);
+  --cover-life: oklch(0.4 0.085 157);
+  --cover-life-shape: oklch(0.56 0.105 157);
+  --cover-community: oklch(0.46 0.095 48);
+  --cover-community-shape: oklch(0.62 0.115 55);
+  --cover-doctrine: oklch(0.33 0.07 262);
+  --cover-doctrine-shape: oklch(0.5 0.095 262);
   --cover-foreground: oklch(0.98 0 0);
 }
 
@@ -45,11 +49,11 @@
   --color-border: var(--border);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-cover-life: var(--cover-life);
-  --color-cover-community: var(--cover-community);
-  --color-cover-doctrine: var(--cover-doctrine);
+  --color-cover: var(--cover);
+  --color-cover-shape: var(--cover-shape);
   --color-cover-foreground: var(--cover-foreground);
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --font-book: "Gowun Batang", "Pretendard Variable", serif;
   --font-mono: "DM Mono", ui-monospace, monospace;
   --container-app: 40rem;
   --spacing-bar: 3.5rem;
@@ -89,6 +93,75 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* 책 묶음마다 표지색 한 쌍을 쓴다. */
+[data-shelf="life"] {
+  --cover: var(--cover-life);
+  --cover-shape: var(--cover-life-shape);
+}
+
+[data-shelf="community"] {
+  --cover: var(--cover-community);
+  --cover-shape: var(--cover-community-shape);
+}
+
+[data-shelf="doctrine"] {
+  --cover: var(--cover-doctrine);
+  --cover-shape: var(--cover-doctrine-shape);
+}
+
+/* 표지는 폭에 맞춰 글자까지 같은 비율로 커진다. */
+.book-cover {
+  container-type: inline-size;
+}
+
+.book-cover-title {
+  padding: 9cqw 8cqw;
+  font-size: 12cqw;
+  line-height: 1.32;
+}
+
+/* 쪽 이동 막대 */
+.page-slider {
+  appearance: none;
+  height: 2.75rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.page-slider::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(var(--primary), var(--primary)) 0 / var(--filled) 100% no-repeat var(--border);
+}
+
+.page-slider::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.page-slider::-moz-range-progress {
+  height: 3px;
+  background: var(--primary);
+}
+
+.page-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: calc((3px - 1.125rem) / 2);
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.page-slider::-moz-range-thumb {
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
 /* 읽기 화면 본문 */
 .reader {
   --gutter: 1.5rem;
@@ -116,7 +189,11 @@
 .reader-content {
   padding: 1.5rem var(--gutter);
   font-size: var(--reader-size);
-  line-height: 1.8;
+  line-height: 1.85;
+}
+
+.reader[data-font="batang"] .reader-content {
+  font-family: var(--font-book);
 }
 
 .reader[data-mode="page"] .reader-content {
@@ -137,9 +214,18 @@
   line-height: 1.4;
 }
 
+/* 글마다 첫 쪽은 책의 장 표제지처럼 위를 비운다. */
+.reader-content .opening {
+  padding-block: 14cqh 1.5rem;
+  break-inside: avoid;
+}
+
 .reader-content h1 {
-  font-size: 1.5em;
+  margin-top: 0.5em;
+  font-size: 1.75em;
   font-weight: 700;
+  line-height: 1.35;
+  text-wrap: balance;
 }
 
 .reader-content h2 {
@@ -151,7 +237,7 @@
 .reader-content h3 {
   margin-top: 1.6em;
   font-size: 1.05em;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .reader-content :is(p, li) {
@@ -174,5 +260,6 @@
 
 .reader-content .pull-quote {
   color: var(--primary);
-  font-weight: 600;
+  font-size: 1.1em;
+  font-weight: 700;
 }

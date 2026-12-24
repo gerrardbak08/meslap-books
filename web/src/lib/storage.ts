@@ -53,12 +53,14 @@ function createStore<T>(key: string, schema: z.ZodType<T>, initial: T) {
 const settingsSchema = z.object({
   mode: z.enum(["page", "scroll"]),
   size: z.number().int().min(0).max(4),
+  font: z.enum(["batang", "gothic"]).default("batang"),
 });
 export type ReaderSettings = z.infer<typeof settingsSchema>;
 
 export const settingsStore = createStore<ReaderSettings>("meslap-web:settings", settingsSchema, {
   mode: "page",
   size: 1,
+  font: "batang",
 });
 
 const readingSchema = z.object({

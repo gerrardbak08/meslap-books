@@ -45,12 +45,12 @@ export default async function ArticlePage({ params }: Props) {
       prevId={prevId}
       nextId={nextId}
     >
-      <p className="text-sm text-muted-foreground">
-        <span className="font-mono">{chapter.number}</span> {chapter.title}
-      </p>
-      <h1>{article.title}</h1>
+      <header className="opening">
+        <p className="text-muted-foreground">{chapter.title}</p>
+        <h1>{article.title}</h1>
+      </header>
       <ArticleBody blocks={article.blocks} />
-      <footer className="border-t pt-4 text-sm text-muted-foreground">
+      <footer className="border-t pt-4 font-sans text-sm text-muted-foreground">
         <p>
           <time dateTime={article.date.replaceAll(".", "-")}>{article.date}</time>{" "}
           <a href={article.url} target="_blank" rel="noreferrer" className="underline">

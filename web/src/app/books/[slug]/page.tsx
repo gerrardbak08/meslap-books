@@ -2,12 +2,12 @@ import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookCover } from "@/components/book-cover";
 import { ChapterList } from "@/components/chapter-list";
+import { CoverArt } from "@/components/cover-art";
 import { PageShell } from "@/components/page-shell";
 import { StartReading } from "@/components/start-reading";
-import { buttonVariants } from "@/components/ui/button";
 import { getBook, getCatalog } from "@/lib/books";
+import { shelfKind } from "@/lib/shelves";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -29,23 +29,32 @@ export default async function BookPage({ params }: Props) {
 
   return (
     <PageShell>
-      <div className="flex h-bar items-center px-2">
-        <Link href="/" aria-label="서재로" className={buttonVariants({ variant: "ghost", size: "icon" })}>
-          <ChevronLeft aria-hidden className="size-6" />
-        </Link>
-      </div>
-      <header className="flex items-start gap-4 px-5 pb-5">
-        <BookCover series={book.series} motif={book.motif} />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm text-muted-foreground">{book.series}</p>
-          <h1 className="text-xl font-bold">{book.title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{book.subtitle}</p>
-          <p className="mt-1 text-sm text-muted-foreground">박상혁 목사</p>
+      <header
+        data-shelf={shelfKind(book.series)}
+        className="relative overflow-hidden bg-cover pt-safe text-cover-foreground"
+      >
+        <CoverArt
+          motif={book.motif}
+          className="absolute right-0 bottom-0 h-72 w-48 text-cover-shape"
+        />
+        <div className="relative">
+          <div className="flex h-bar items-center px-2">
+            <Link
+              href="/"
+              aria-label="서재로"
+              className="flex size-11 items-center justify-center rounded-lg focus-visible:outline-cover-foreground"
+            >
+              <ChevronLeft aria-hidden className="size-6" />
+            </Link>
+          </div>
+          <div className="px-5 pt-2 pb-6">
+            <h1 className="max-w-72 font-book text-3xl leading-tight font-bold text-balance">{book.title}</h1>
+            <p className="mt-3 max-w-60">{book.subtitle}</p>
+            <p className="mt-1">박상혁 목사</p>
+            <StartReading slug={book.slug} firstId={first.id} />
+          </div>
         </div>
       </header>
-      <div className="border-b px-5 pb-5">
-        <StartReading slug={book.slug} firstId={first.id} />
-      </div>
       <ChapterList
         slug={book.slug}
         chapters={book.chapters.map(({ number, title, articles }) => ({
