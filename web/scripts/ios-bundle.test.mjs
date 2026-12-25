@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import config from "../capacitor.config.ts";
-import { bundleProblems } from "./ios-bundle.mjs";
+import { bundleProblems, TEST_ONLY_NAMES } from "./ios-bundle.mjs";
 
 const want = { appId: config.appId, appName: config.appName };
 
@@ -28,6 +29,7 @@ const built = () => ({
   },
   files: ["App", "Assets.car", "Info.plist", "PrivacyInfo.xcprivacy", "public/index.html"],
   archs: ["arm64"],
+  testOnly: [],
 });
 
 // 한 곳만 바꾼 앱에서 찾은 문제.
@@ -144,4 +146,28 @@ test("문제가 여럿이면 모두 알린다", () => {
     b.privacy = null;
   });
   assert.equal(problems.length, 3);
+});
+
+test("시험할 때만 쓰는 기능이 올릴 앱에 들어 있으면 알린다", () => {
+  const problems = problemsWhen((b) => (b.testOnly = ["_killWebContentProcess", "_computedUnobscuredSafeAreaInset"]));
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /시험할 때만.*_killWebContentProcess, _computedUnobscuredSafeAreaInset/);
+});
+
+// 앱 코드가 이름으로 불러 쓰는 기능은 Apple이 밖에 내놓지 않은 것이다. 시험용 코드에서만 쓰고,
+// 올릴 앱에 섞여 들어가지 않았는지 이름으로 찾아본다. 그러려면 쓰는 이름이 모두 찾는 목록에 있어야 한다.
+test("앱 코드가 이름으로 불러 쓰는 기능은 모두 찾는 목록에 있다", () => {
+  const folder = new URL("../ios/App/App/", import.meta.url);
+  const called = readdirSync(folder)
+    .filter((file) => file.endsWith(".swift"))
+    .flatMap((file) => [...readFileSync(new URL(file, folder), "utf8").matchAll(/NSSelectorFromString\(([^)]*)\)/g)])
+    .map((match) => match[1]);
+  assert.ok(called.length > 0, "이름으로 불러 쓰는 곳을 찾지 못했습니다. 찾는 방법을 고쳐야 합니다.");
+  for (const argument of called) {
+    const name = argument.match(/^"([^"\\]+)"$/)?.[1];
+    assert.ok(name, `이름을 글자 그대로 적어야 찾을 수 있습니다: ${argument}`);
+    assert.ok(TEST_ONLY_NAMES.includes(name), `찾는 목록(ios-bundle.mjs의 TEST_ONLY_NAMES)에 없습니다: ${name}`);
+    // 15바이트까지의 글자는 앱 파일 안에 글자 모양으로 남지 않아 찾을 수 없다.
+    assert.ok(name.length > 15, `이름이 짧아 앱 파일에서 찾을 수 없습니다: ${name}`);
+  }
 });

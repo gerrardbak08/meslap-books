@@ -2,7 +2,7 @@
 // 서명과 Apple의 심사는 여기서 보지 않는다.
 // 쓰는 법(맥에서만): node scripts/ios-bundle.mjs <App.app 폴더>
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import config from "../capacitor.config.ts";
@@ -10,13 +10,23 @@ import config from "../capacitor.config.ts";
 // 앱스토어는 버전과 빌드 번호를 숫자를 점으로 이은 세 마디까지만 받는다.
 const VERSION = /^\d+(\.\d+){0,2}$/;
 const DEFAULTS = "NSPrivacyAccessedAPICategoryUserDefaults";
+// 시험용 코드(ios/App/App/CapacitorView.swift의 #if DEBUG 안)가 이름으로 불러 쓰는 기능들.
+// Apple이 밖에 내놓지 않은 기능이라, 올릴 앱에 들어 있으면 심사에서 걸린다.
+// 앱 코드가 쓰는 이름은 모두 여기 있어야 한다. npm test가 본다.
+export const TEST_ONLY_NAMES = [
+  "_computedUnobscuredSafeAreaInset",
+  "_safeAreaShouldAffectObscuredInsets",
+  "_scheduleForcedVisibleContentRectUpdate",
+  "_killWebContentProcess",
+  "_killWebContentProcessAndResetState",
+];
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // 앱에서 읽은 것(bundle)에서 올릴 때 걸릴 문제를 찾아 글로 돌려준다. 없으면 빈 목록이다.
 // want는 capacitor.config.ts에 적은 앱 식별자와 이름이다.
 export function bundleProblems(bundle, want) {
-  const { info, privacy, files, archs } = bundle;
+  const { info, privacy, files, archs, testOnly } = bundle;
   const problems = [];
   const check = (ok, message) => {
     if (!ok) problems.push(message);
@@ -65,6 +75,10 @@ export function bundleProblems(bundle, want) {
     );
   }
   check(files.includes("public/index.html"), "책과 화면 파일이 앱에 없습니다. npx cap sync ios를 먼저 실행합니다.");
+  check(
+    testOnly.length === 0,
+    `시험할 때만 쓰는 기능이 올릴 앱에 들어 있습니다: ${testOnly.join(", ")}. Apple이 밖에 내놓지 않은 기능이라 심사에서 걸립니다.`,
+  );
   return problems;
 }
 
@@ -77,11 +91,14 @@ function readBundle(app) {
   const files = readdirSync(app);
   if (existsSync(join(app, "public", "index.html"))) files.push("public/index.html");
   const archs = execFileSync("lipo", ["-archs", join(app, info.CFBundleExecutable)], { encoding: "utf8" });
+  // 앱의 실행 파일 안에 이름이 글자 그대로 남아 있는지 본다.
+  const program = readFileSync(join(app, info.CFBundleExecutable));
   return {
     info,
     privacy: existsSync(privacyFile) ? plist(privacyFile) : null,
     files,
     archs: archs.trim().split(/\s+/).filter(Boolean),
+    testOnly: TEST_ONLY_NAMES.filter((name) => program.includes(name)),
   };
 }
 
@@ -107,6 +124,7 @@ function main() {
   console.log(`형식: ${bundle.archs.join(", ")}`);
   console.log(`크기: ${megabytes(app).toFixed(1)}MB (압축하기 전)`);
   console.log(`아이콘 파일: ${icons.join(", ") || "따로 없음"}`);
+  console.log(`시험할 때만 쓰는 기능 ${TEST_ONLY_NAMES.length}가지: ${bundle.testOnly.join(", ") || "들어 있지 않음"}`);
 
   const problems = bundleProblems(bundle, { appId: config.appId, appName: config.appName });
   if (problems.length === 0) {

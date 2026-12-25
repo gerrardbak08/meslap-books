@@ -18,7 +18,7 @@ jobs:
   simulator:
     name: 가상 아이폰에서 실행 (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     # 앱 틀(Capacitor 9)은 Xcode 27이 기준이다. xcode-27 맥이 배정되지 않는 때가 있어,
     # 화면 확인만이라도 할 수 있게 Xcode 26 맥(macos-26)에서도 함께 돌려 본다.
     strategy:
@@ -61,6 +61,11 @@ jobs:
       # 올릴 때 걸릴 것이 없는지 미리 본다. 서명은 하지 않는다.
       - name: 실제 아이폰용으로 만들어 보기
         run: bash scripts/ios-device-build.sh "$OUT" 2>&1 | tee "$OUT/5-device.log.txt"
+
+      # 찍어 둔 화면 가운데 맨 위가 시계 밑으로 밀려 들어간 것이 있으면 실패로 알린다.
+      # 화면을 찍는 단계에서 바로 멈추지 않는 것은 위의 "실제 아이폰용으로 만들어 보기"도 함께 돌려 보려는 것이다.
+      - name: 화면이 밀리지 않았는지 보기
+        run: node scripts/ios-insets.mjs --check "$OUT/insets.txt" 2>&1 | tee "$OUT/6-insets.log.txt"
 
       # 기록 파일을 내려받지 못하는 곳에서도 까닭을 볼 수 있게, 마지막 기록의 끝부분을 알림으로 남긴다.
       - name: 실패한 까닭 남기기

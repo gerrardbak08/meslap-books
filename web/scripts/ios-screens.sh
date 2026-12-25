@@ -85,18 +85,109 @@ xcrun simctl bootstatus "$UDID" -b > /dev/null
 xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
   --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
 xcrun simctl install "$UDID" "$APP"
+STARTED=$(date "+%Y-%m-%d %H:%M:%S")
+mkdir -p "$OUT/samples"
+: > "$OUT/insets.txt"
+
+# 앱을 연다. 첫 낱말은 앱 기록을 둘 파일 이름(확장자 없이)이고, 나머지는 앱에 넘기는 실행 인자다.
+# 실행 인자의 뜻은 ios/App/App/CapacitorView.swift에 있다.
+open_app() {
+  local log=$1
+  shift
+  xcrun simctl launch --terminate-running-process --stdout="$log.log.txt" --stderr="$log.err.txt" \
+    "$UDID" "$BUNDLE_ID" -AppleLanguages "(ko)" -AppleLocale ko_KR -InsetProbe 1 "$@" > /dev/null
+}
+
+# 앱 기록에서 "INSETS 낱말" 뒤에 적힌 것 가운데 마지막 것을 준다.
+noted() {
+  { grep -a "INSETS $2 " "$1" 2> /dev/null || true; } | tail -n 1 | sed "s/^.*INSETS $2 //"
+}
+
+# 앱 기록에 "INSETS probe" 줄이 몇 개인지 센다.
+answers() {
+  { grep -a "INSETS probe " "$1" 2> /dev/null || true; } | wc -l | tr -d " "
+}
+
+# 화면이 실제로 쓰는 여백(시계와 홈 막대를 피하는 안전 영역)을 앱에 묻고 판정을 한 줄로 준다.
+# 앱이 알려 준 자리에 표시 파일을 두면 앱이 화면 쪽에서 값을 재어 기록에 적는다. 판정은 scripts/ios-insets.mjs가 한다.
+# 판정의 첫 낱말은 ok(맞음), shifted(밀림), unknown(모름) 가운데 하나다. 12초 안에 새 답이 없으면 모름이다.
+ask_insets() {
+  local log=$1 flag="" before="" try
+  for try in $(seq 1 60); do
+    if [ -z "$flag" ]; then
+      flag=$(noted "$log" flag)
+      if [ -n "$flag" ]; then
+        before=$(answers "$log")
+        { : > "$flag"; } 2> /dev/null || true
+      fi
+    elif [ "$(answers "$log")" -gt "$before" ]; then
+      node "$WEB/scripts/ios-insets.mjs" "$log"
+      return 0
+    fi
+    sleep 0.2
+  done
+  if [ -z "$flag" ]; then
+    echo "unknown 모름 (앱이 물을 자리를 알려 주지 않음)"
+  else
+    echo "unknown 모름 (앱이 12초 안에 답하지 않음)"
+  fi
+}
+
+# 화면이 밀렸을 때 더 알아본다. 5초 뒤에도 그대로인지, 앱이 여백을 화면 쪽에 다시 보내게 하면 고쳐지는지 본다.
+# 다시 보내게 하는 방법은 둘이고(forced, toggle), 둘 다 따로 볼 수 있게 번갈아 먼저 쓴다. 뜻은 CapacitorView.swift에 있다.
+CLOSER=0
+look_closer() {
+  local name=$1 log=$2 flag kind kinds verdict
+  sleep 5
+  verdict=$(ask_insets "$log")
+  echo "$name+5s $verdict" | tee -a "$OUT/insets.txt"
+  # 기다리기만 해도 맞게 되었으면 더 볼 것이 없다.
+  case "$verdict" in ok*) return 0 ;; esac
+  flag=$(noted "$log" flag)
+  if [ -z "$flag" ]; then return 0; fi
+  CLOSER=$((CLOSER + 1))
+  if [ $((CLOSER % 2)) -eq 1 ]; then kinds="forced toggle"; else kinds="toggle forced"; fi
+  for kind in $kinds; do
+    printf "%s" "$kind" > "$(dirname "$flag")/inset-nudge"
+    sleep 2
+    verdict=$(ask_insets "$log")
+    echo "$name+$kind $verdict" | tee -a "$OUT/insets.txt"
+    case "$verdict" in ok*) break ;; esac
+  done
+}
 
 # 이름과 주소를 받아, 그 화면에서 앱을 열고 찍는다. 주소가 없으면 첫 화면이다.
 # THEME을 주면 앱에서 그 화면 색(light, paper, dark, system)을 고른 것으로 연다. 고른 색은 다음에 열 때도 남는다.
+# 찍은 뒤에는 화면이 밀리지 않았는지 앱에 물어 insets.txt에 적는다.
 shot() {
-  local name=$1 path=${2:-}
-  local args=(-AppleLanguages "(ko)" -AppleLocale ko_KR)
+  local name=$1 path=${2:-} verdict
+  local args=(-InsetLog 1)
   if [ -n "$path" ]; then args+=(-StartPath "$path"); fi
   if [ -n "${THEME:-}" ]; then args+=(-StartTheme "$THEME"); fi
-  xcrun simctl launch --terminate-running-process --stdout="$OUT/app-$name.log.txt" --stderr="$OUT/app-$name.err.txt" \
-    "$UDID" "$BUNDLE_ID" "${args[@]}" > /dev/null
+  open_app "$OUT/app-$name" "${args[@]}"
   sleep "${WAIT:-12}"
   xcrun simctl io "$UDID" screenshot --type=png "$OUT/$name.png"
+  verdict=$(ask_insets "$OUT/app-$name.err.txt")
+  echo "$name $verdict" | tee -a "$OUT/insets.txt"
+  case "$verdict" in ok*) ;; *) look_closer "$name" "$OUT/app-$name.err.txt" ;; esac
+}
+
+# 화면은 찍지 않고 열기만 해서 여백을 묻는다. 같은 일을 여러 번 되풀이해 얼마나 자주 밀리는지 세려는 것이다.
+# 이름, 기다릴 시간, 앱에 넘길 실행 인자를 받는다. 밀린 때만 화면을 찍어 둔다.
+sample() {
+  local name=$1 wait=$2 verdict
+  shift 2
+  open_app "$OUT/samples/$name" "$@"
+  sleep "$wait"
+  verdict=$(ask_insets "$OUT/samples/$name.err.txt")
+  echo "$name $verdict" | tee -a "$OUT/insets.txt"
+  case "$verdict" in
+    ok*) ;;
+    *)
+      xcrun simctl io "$UDID" screenshot --type=png "$OUT/sample-$name.png" || true
+      look_closer "$name" "$OUT/samples/$name.err.txt"
+      ;;
+  esac
 }
 
 FIRST=$(node -e 'console.log(require(process.argv[1]).chapters[0].articles[0].id)' "$WEB/content/books/prayer.json")
@@ -139,9 +230,42 @@ xcrun simctl ui "$UDID" appearance dark
 THEME=paper shot 13-paper-on-dark-phone "/books/prayer/$FIRST"
 THEME=system shot 09-shelf-dark
 shot 10-reader-dark "/books/prayer/$FIRST"
+
+# 화면이 밀리는 까닭을 찾는 실험. 세 가지 경우를 섞어 가며 되풀이한다.
+#   load: 첫 화면이 뜬 뒤 다른 화면으로 한 번 더 옮겨 간다. 위에서 화면을 찍을 때 쓰는 방법이다.
+#         옮겨 가기까지 기다리는 시간을 바꿔 가며 본다.
+#   quiet: load와 같되 앱이 여백 값을 기록하지 않는다. 기록하는 일이 결과를 바꾸는지 견주려는 것이다.
+#   cold: 앱을 그냥 연다. 쓰는 사람이 앱을 여는 것과 같다.
+#   kill: 화면을 그리는 프로세스를 죽인다. 아이폰이 메모리를 거둬 갔다가 앱으로 돌아올 때와 같다.
+for round in 1 2 3; do
+  for delay in 0.2 0.5 0.8 1.1 1.4 1.7 2.0 2.5 3.5 6.0; do
+    sample "load-$delay-r$round" "$(awk "BEGIN { print $delay + 5 }")" -InsetLog 1 -StartPath /records -StartDelay "$delay"
+  done
+  for n in 1 2 3; do
+    sample "quiet-r$round-$n" 7 -StartPath /records
+    sample "cold-r$round-$n" 5 -InsetLog 1
+    sample "kill-r$round-$n" 9 -InsetLog 1 -StartAction kill -StartDelay 3
+  done
+done
+
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
 sleep 3
 xcrun simctl io "$UDID" screenshot --type=png "$OUT/11-home.png"
+
+# 실험에서 앱이 남긴 기록을 한 파일로 모은다.
+for log in "$OUT"/app-*.err.txt "$OUT"/samples/*.err.txt; do
+  if [ -f "$log" ]; then
+    echo "=== $(basename "$log" .err.txt)"
+    cat "$log"
+  fi
+done > "$OUT/insets-log.txt"
+
+# 화면 엔진(WebKit)이 스스로 남긴 기록 가운데 화면 위치와 화면 옮기기에 관한 것을, 앱의 INSETS 줄과 함께 시간 순서로 모은다.
+# 오래 걸리면 4분에서 그만둔다. 모으지 못해도 시험은 이어 간다. 모으다 난 오류는 webkit-log-errors.txt에 남는다.
+perl -e 'alarm shift; exec @ARGV' 240 xcrun simctl spawn "$UDID" log show --start "$STARTED" --style compact --predicate \
+  '(subsystem == "com.apple.WebKit" AND (category == "ViewState" OR category == "ViewportSizing" OR category == "Resize" OR (process == "App" AND (category == "Loading" OR category == "Process")))) OR (process == "App" AND eventMessage CONTAINS "INSETS")' \
+  > "$OUT/samples/webkit.txt" 2> "$OUT/webkit-log-errors.txt" || true
+tail -c 60000000 "$OUT/samples/webkit.txt" > "$OUT/webkit-log.txt" || true
 
 {
   echo "기기: $DEVICE"
@@ -150,5 +274,20 @@ xcrun simctl io "$UDID" screenshot --type=png "$OUT/11-home.png"
   for image in "$OUT"/*.png; do
     echo "$(basename "$image") $(sips -g pixelWidth -g pixelHeight "$image" | awk '/pixel/ { printf "%s ", $2 }')"
   done
+  echo "여백 판정 (경우, 판정, 횟수):"
+  awk '{
+    split($1, part, "+")
+    kind = part[1]
+    if (kind ~ /^[0-9][0-9]-/) kind = "화면"
+    else if (kind ~ /^load-/) sub(/-r[0-9]+$/, "", kind)
+    else sub(/-.*$/, "", kind)
+    if (part[2] != "") kind = kind "+" part[2]
+    count[kind " " $2]++
+  } END { for (key in count) print " ", key, count[key] }' "$OUT/insets.txt" | sort
 } > "$OUT/summary.txt"
 cat "$OUT/summary.txt"
+
+# 찍어 둔 화면 가운데 여백을 쓰지 못한 것이 있으면 알린다. 그런 화면은 맨 위가 시계 밑으로 들어가 있어 쓸 수 없다.
+# 여기서는 알리기만 한다. 통과 여부는 시험 실행(.github/workflows/ios.yml)의 마지막 단계가 같은 명령으로 가린다.
+# 여기서 멈추면 그 뒤의 "실제 아이폰용으로 만들어 보기"를 건너뛰게 되어서다.
+node "$WEB/scripts/ios-insets.mjs" --check "$OUT/insets.txt" || true
