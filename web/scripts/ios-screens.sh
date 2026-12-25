@@ -9,28 +9,35 @@ WEB=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 
-# 가장 새 iOS에서 화면이 가장 큰 아이폰을 고른다. 앱스토어에 올리는 화면 크기가 이 기기에서 나온다.
+# 가장 새 iOS에서 가장 새 "iPhone ○○ Pro"를 고른다.
+# 앱스토어가 꼭 받는 화면 크기(다이내믹 아일랜드가 있는 중간 크기, 1206×2622)가 이 기기에서 나온다.
+BEST='
+  const best = (list) =>
+    list
+      .filter((x) => /^iPhone \d+ Pro$/.test(x.name))
+      .sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }))[0] ??
+    list.find((x) => x.name.startsWith("iPhone"));
+  const newest = (a, b) => b.localeCompare(a, undefined, { numeric: true });
+  const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+'
+
 pick_device() {
-  xcrun simctl list -j devices available | node -e '
-    const { devices } = JSON.parse(require("fs").readFileSync(0, "utf8"));
-    const phones = Object.entries(devices)
-      .filter(([runtime]) => runtime.includes("SimRuntime.iOS-"))
-      .flatMap(([runtime, list]) => list.filter((d) => d.name.startsWith("iPhone")).map((d) => ({ ...d, runtime })))
-      .sort((a, b) => b.runtime.localeCompare(a.runtime, undefined, { numeric: true }));
-    const pick = phones.find((d) => d.name.includes("Pro Max")) ?? phones[0];
-    if (pick) console.log(`${pick.udid} ${pick.name} / ${pick.runtime.split(".").pop()}`);
+  xcrun simctl list -j devices available | node -e "$BEST"'
+    const runtime = Object.keys(input.devices)
+      .filter((id) => id.includes("SimRuntime.iOS-") && best(input.devices[id]))
+      .sort(newest)[0];
+    const pick = runtime && best(input.devices[runtime]);
+    if (pick) console.log(`${pick.udid} ${pick.name} / ${runtime.split(".").pop()}`);
   '
 }
 
-# 가장 새 iOS와, 거기에서 쓸 수 있는 가장 큰 아이폰의 이름표를 준다.
+# 가장 새 iOS와, 거기에서 쓸 수 있는 기기 종류의 이름표를 준다.
 pick_runtime() {
-  xcrun simctl list -j runtimes available | node -e '
-    const { runtimes } = JSON.parse(require("fs").readFileSync(0, "utf8"));
-    const ios = runtimes
+  xcrun simctl list -j runtimes available | node -e "$BEST"'
+    const ios = input.runtimes
       .filter((r) => r.identifier.includes("SimRuntime.iOS-"))
-      .sort((a, b) => b.identifier.localeCompare(a.identifier, undefined, { numeric: true }))[0];
-    const phones = (ios?.supportedDeviceTypes ?? []).filter((t) => t.name.startsWith("iPhone"));
-    const type = phones.findLast((t) => t.name.includes("Pro Max")) ?? phones.at(-1);
+      .sort((a, b) => newest(a.identifier, b.identifier))[0];
+    const type = ios && best(ios.supportedDeviceTypes ?? []);
     if (type) console.log(`${type.identifier} ${ios.identifier}`);
   '
 }
