@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { describeVerdict, insetVerdict, pageDrawn, screenProblems } from "./ios-insets.mjs";
 
@@ -282,4 +283,20 @@ test("확인한 화면이 하나도 없으면 알린다", () => {
     assert.equal(problems.length, 1, JSON.stringify(text));
     assert.match(problems[0], /확인한 화면이 없습니다/);
   }
+});
+
+// 앱의 시험용 코드는 켜진 뒤 정해 둔 시간 동안만 묻는 말에 답한다(CapacitorView.swift). 그 뒤에 물으면 화면이 멀쩡해도
+// 판정이 모름이 되어 검사가 잘못 실패한다. GitHub의 맥에서는 가상 아이폰이 몇 분씩 멈칫할 때가 있다
+// (2026-12-25에 본 가장 늦은 물음은 앱이 켜진 지 199초 뒤). 그래서 스크립트가 기다려 주는 시간보다 20분은 더 답하게 둔다.
+test("앱이 묻는 말에 답하는 시간은 스크립트가 화면을 기다려 주는 시간보다 20분 넘게 길다", () => {
+  const app = readFileSync(new URL("../ios/App/App/CapacitorView.swift", import.meta.url), "utf8");
+  const script = readFileSync(new URL("./ios-screens.sh", import.meta.url), "utf8");
+  const answers = app.match(/insetWatchEnds = ProcessInfo\.processInfo\.systemUptime \+ (\d+)$/m)?.[1];
+  const waits = script.match(/^READY_LIMIT=\$\{READY_LIMIT:-(\d+)\}$/m)?.[1];
+  assert.ok(answers, "앱이 답하는 시간을 찾지 못했습니다. 찾는 방법을 고쳐야 합니다.");
+  assert.ok(waits, "스크립트가 기다려 주는 시간을 찾지 못했습니다. 찾는 방법을 고쳐야 합니다.");
+  assert.ok(
+    Number(answers) >= Number(waits) + 1200,
+    `앱은 켜진 뒤 ${answers}초 동안만 답하는데 스크립트는 ${waits}초까지 기다려 준 뒤에 묻습니다.`,
+  );
 });

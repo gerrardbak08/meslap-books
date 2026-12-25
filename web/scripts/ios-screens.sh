@@ -12,8 +12,10 @@ paced() {
   awk "BEGIN { print $1 * $PACE }"
 }
 # 화면이 다 그려지기를 기다려 주는 시간(초). 앱을 연 때부터 센다. 느린 맥에서도 늘리지 않는다.
-# 앱은 연 뒤 4분 동안만 묻는 말에 답하므로(CapacitorView.swift), 묻기까지 그 안에 마치도록 150초로 둔다.
+# 끝내 그려지지 않는 화면 하나가 시험 전체를 오래 붙잡지 않게 150초에서 그친다.
 READY_LIMIT=${READY_LIMIT:-150}
+# 원인을 찾을 때 쓴 실험(맨 아래)은 EXPERIMENT=1로 부를 때만 한다. 평소에는 화면만 찍는다.
+EXPERIMENT=${EXPERIMENT:-0}
 WEB=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -97,6 +99,12 @@ xcrun simctl install "$UDID" "$APP"
 STARTED=$(date "+%Y-%m-%d %H:%M:%S")
 mkdir -p "$OUT/samples"
 : > "$OUT/insets.txt"
+
+# 지금 시각과 함께 한 줄을 남긴다. 가상 아이폰이 몇 분씩 멈칫하는 때가 있어(애플 실리콘 맥에서 2분에서 3분),
+# 어느 단계가 오래 걸렸는지 뒤에 볼 수 있게 하려는 것이다.
+mark() {
+  echo "$(date "+%H:%M:%S") $1"
+}
 
 # 앱을 연다. 첫 낱말은 앱 기록을 둘 파일 이름(확장자 없이)이고, 나머지는 앱에 넘기는 실행 인자다.
 # 실행 인자의 뜻은 ios/App/App/CapacitorView.swift에 있다. 연 때(스크립트가 시작한 뒤 몇 초인지)를 OPENED에 적어 둔다.
@@ -205,11 +213,16 @@ shot() {
   local args=(-InsetLog 1)
   if [ -n "$path" ]; then args+=(-StartPath "$path"); fi
   if [ -n "${THEME:-}" ]; then args+=(-StartTheme "$THEME"); fi
+  mark "$name 열기"
   open_app "$OUT/app-$name" "${args[@]}"
+  mark "$name 열림"
   wait_drawn "$name" "$OUT/app-$name.err.txt" "$(paced "${WAIT:-12}")"
+  mark "$name 기다림 끝"
   xcrun simctl io "$UDID" screenshot --type=png "$OUT/$name.png"
+  mark "$name 찍음"
   verdict=$(ask_insets "$OUT/app-$name.err.txt")
   echo "$name $verdict" | tee -a "$OUT/insets.txt"
+  mark "$name 물음 끝"
   case "$verdict" in ok*) ;; *) look_closer "$name" "$OUT/app-$name.err.txt" ;; esac
 }
 
@@ -285,7 +298,9 @@ THEME=paper shot 13-paper-on-dark-phone "/books/prayer/$FIRST"
 THEME=system shot 09-shelf-dark
 shot 10-reader-dark "/books/prayer/$FIRST"
 
-# 화면을 여는 방법을 고친 것이 맞는지 보는 실험. 세 가지 경우를 섞어 가며 되풀이한다.
+# 화면을 여는 방법을 고친 것이 맞는지 보는 실험. EXPERIMENT=1로 부를 때만 한다. 세 가지 경우를 섞어 가며 되풀이한다.
+# 2026-12-25에 두 맥에서 돌려 확인을 마쳤다(iOS 27.2에서 direct는 30번 모두 맞고 again은 6번 가운데 5번 밀림).
+# 화면 엔진이나 앱 틀(Capacitor)을 올린 뒤 화면이 다시 밀리면 이 실험으로 견주어 본다.
 #   direct: 지금 방법. 첫 화면을 거치지 않고 찍을 화면에서 바로 연다. 위에서 화면을 찍을 때 쓰는 방법이다.
 #   again:  예전 방법. 첫 화면을 연 뒤 조금 기다렸다가 찍을 화면을 한 번 더 불러온다.
 #           이 방법에서는 밀리는 것이 다시 나와야 한다. 나오지 않으면 재는 방법부터 의심한다.
@@ -301,7 +316,9 @@ late() {
   if [ "$SECONDS" -lt "$EXPERIMENT_ENDS" ]; then return 1; fi
   EXPERIMENT_NOTE="실험: 시간이 모자라 ${SECONDS}초에서 그침 (${round}번째 바퀴)"
 }
-if ! grep -qE "^[0-9][0-9]-[^ +]+ (ok|shifted)( |$)" "$OUT/insets.txt"; then
+if [ "$EXPERIMENT" != 1 ]; then
+  :
+elif ! grep -qE "^[0-9][0-9]-[^ +]+ (ok|shifted)( |$)" "$OUT/insets.txt"; then
   # 앱에 묻는 길이 막혔으면 되풀이해 열어 보아도 알 수 있는 것이 없다.
   EXPERIMENT_NOTE="실험: 화면을 찍는 동안 앱이 한 번도 답하지 않아 하지 않음"
 else
@@ -334,12 +351,15 @@ for log in "$OUT"/app-*.err.txt "$OUT"/samples/*.err.txt; do
   fi
 done > "$OUT/insets-log.txt"
 
-# 화면 엔진(WebKit)이 스스로 남긴 기록 가운데 화면 위치와 화면 옮기기에 관한 것을, 앱의 INSETS 줄과 함께 시간 순서로 모은다.
+# 실험할 때는 화면 엔진(WebKit)이 스스로 남긴 기록 가운데 화면 위치와 화면 옮기기에 관한 것도, 앱의 INSETS 줄과 함께 시간 순서로 모은다.
 # 오래 걸리면 4분에서 그만둔다. 모으지 못해도 시험은 이어 간다. 모으다 난 오류는 webkit-log-errors.txt에 남는다.
-perl -e 'alarm shift; exec @ARGV' 240 xcrun simctl spawn "$UDID" log show --start "$STARTED" --style compact --predicate \
-  '(subsystem == "com.apple.WebKit" AND (category == "ViewState" OR category == "ViewportSizing" OR category == "Resize" OR (process == "App" AND (category == "Loading" OR category == "Process")))) OR (process == "App" AND eventMessage CONTAINS "INSETS")' \
-  > "$OUT/samples/webkit.txt" 2> "$OUT/webkit-log-errors.txt" || true
-tail -c 60000000 "$OUT/samples/webkit.txt" > "$OUT/webkit-log.txt" || true
+# Xcode 27.1의 가상 아이폰에서는 줄마다 내용 대신 "compose failure"만 나와 읽을 수 없고, Xcode 26.6에서는 읽힌다.
+if [ "$EXPERIMENT" = 1 ]; then
+  perl -e 'alarm shift; exec @ARGV' 240 xcrun simctl spawn "$UDID" log show --start "$STARTED" --style compact --predicate \
+    '(subsystem == "com.apple.WebKit" AND (category == "ViewState" OR category == "ViewportSizing" OR category == "Resize" OR (process == "App" AND (category == "Loading" OR category == "Process")))) OR (process == "App" AND eventMessage CONTAINS "INSETS")' \
+    > "$OUT/samples/webkit.txt" 2> "$OUT/webkit-log-errors.txt" || true
+  tail -c 60000000 "$OUT/samples/webkit.txt" > "$OUT/webkit-log.txt" || true
+fi
 
 {
   echo "기기: $DEVICE"

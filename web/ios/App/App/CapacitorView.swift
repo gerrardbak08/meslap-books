@@ -156,11 +156,13 @@ class MainViewController: CAPBridgeViewController {
         try? FileManager.default.removeItem(at: insetFlag("probe"))
         try? FileManager.default.removeItem(at: insetFlag("nudge"))
         NSLog("INSETS flag %@", insetFlag("probe").path)
-        insetWatchEnds = ProcessInfo.processInfo.systemUptime + 240
+        // 30분 동안 답한다. 시험 스크립트는 화면이 다 그려진 뒤에 묻는데(scripts/ios-screens.sh), GitHub의 맥에서는
+        // 가상 아이폰이 몇 분씩 멈칫할 때가 있어 묻기까지 오래 걸릴 수 있다. 그 전에 그치면 멀쩡한 화면이 모름으로 가려진다.
+        insetWatchEnds = ProcessInfo.processInfo.systemUptime + 1800
         watchInsets()
     }
 
-    /// 4분 동안 되풀이해 본다. 기록할 때는 0.005초마다, 묻는 말에 답하기만 할 때는 0.1초마다.
+    /// 30분 동안 되풀이해 본다. 기록할 때는 0.005초마다, 묻는 말에 답하기만 할 때는 0.1초마다.
     private func watchInsets() {
         if insetLogging {
             let state = insetState()
