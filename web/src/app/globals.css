@@ -255,6 +255,10 @@
   -webkit-box-decoration-break: clone;
 }
 
+.reader-content > footer {
+  break-inside: avoid;
+}
+
 /* 메모 표시는 자리를 차지하지 않아 메모를 남겨도 쪽이 밀리지 않는다. */
 .reader-content .note-sign {
   position: relative;

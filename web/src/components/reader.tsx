@@ -22,6 +22,7 @@ import { SelectionBar } from "@/components/selection-bar";
 import { buttonVariants } from "@/components/ui/button";
 import {
   addBookmark,
+  articleHref,
   markFinished,
   newId,
   readingStore,
@@ -38,10 +39,7 @@ const SWIPE_DISTANCE = 40;
 /** 글자를 고르는 동안 바뀌는 선택이 멈추기를 기다리는 시간 */
 const SELECTION_SETTLE = 150;
 
-/** 앞 글로 되돌아갈 때는 그 글의 마지막 쪽에서 시작한다. */
-let startAtEnd = false;
-
-/** 검색 결과와 내 기록에서 온 주소의 `?at=문단:글자`를 한 번 읽고 지운다. */
+/** 검색 결과, 내 기록, 뒤 글에서 온 주소의 `?at=문단:글자`를 한 번 읽고 지운다. */
 function takeTarget(): Location | null {
   const [, unit, offset] = /[?&]at=([\w.]+):(\d+)/.exec(window.location.search) ?? [];
   if (!unit) return null;
@@ -137,8 +135,7 @@ export function Reader({ slug, bookTitle, id, title, chapterTitle, prevId, nextI
       // 처음 읽는 사람에게는 메뉴가 어디 있는지 한 번 보여 준다.
       if (!last) setMenuOpen(true);
       target.current = takeTarget();
-      progress.current = startAtEnd ? 1 : places[slug]?.id === id ? places[slug].progress : 0;
-      startAtEnd = false;
+      progress.current = places[slug]?.id === id ? places[slug].progress : 0;
     }
 
     let width = 0;
@@ -195,8 +192,8 @@ export function Reader({ slug, bookTitle, id, title, chapterTitle, prevId, nextI
   const openArticle = useCallback(
     (target: string | undefined, atEnd = false) => {
       if (!target) return;
-      startAtEnd = atEnd;
-      router.replace(`/books/${slug}/${target}`);
+      // 앞 글로 되돌아갈 때는 그 글의 마지막 쪽에서 시작한다.
+      router.replace(articleHref(slug, target, atEnd ? { unit: "end", offset: 0 } : undefined));
     },
     [router, slug],
   );

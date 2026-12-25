@@ -6,6 +6,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
+import { OfflineSetup } from "@/components/offline-setup";
 
 export const metadata: Metadata = {
   title: { default: "메스랩북스", template: "%s | 메스랩북스" },
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <ThemeProvider attribute="class" themes={["light", "paper", "dark"]} defaultTheme="system" enableColorScheme={false}>
           {children}
+          <OfflineSetup />
         </ThemeProvider>
       </body>
     </html>

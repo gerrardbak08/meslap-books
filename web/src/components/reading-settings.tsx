@@ -1,8 +1,9 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import { useId, useSyncExternalStore, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { settingsStore, type ReaderSettings } from "@/lib/storage";
+import { useMounted } from "@/lib/use-mounted";
 import { cn } from "@/lib/utils";
 
 type Option<T> = { value: T; label: string; sample?: ReactNode };
@@ -73,12 +74,10 @@ function Choice<T extends string | number>({
   );
 }
 
-const noSubscription = () => () => {};
-
 export function ReadingSettings() {
   const settings = settingsStore.use();
   const { theme, setTheme } = useTheme();
-  const mounted = useSyncExternalStore(noSubscription, () => true, () => false);
+  const mounted = useMounted();
   const change = (patch: Partial<ReaderSettings>) => settingsStore.update((s) => ({ ...s, ...patch }));
 
   return (

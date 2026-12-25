@@ -94,6 +94,9 @@ export function markFinished(slug: string, id: string) {
   });
 }
 
+/** 인터넷 없이 읽으려고 통째로 저장한 책의 slug */
+export const savedBooksStore = createStore<string[]>("meslap-web:saved-books", z.array(z.string()), []);
+
 const locationSchema = z.object({ unit: z.string(), offset: z.number().int().min(0) });
 export type Location = z.infer<typeof locationSchema>;
 

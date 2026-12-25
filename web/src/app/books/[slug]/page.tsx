@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { BookCover } from "@/components/book-cover";
 import { BookProgress, StartReading } from "@/components/book-progress";
 import { ChapterList } from "@/components/chapter-list";
+import { SaveBook } from "@/components/save-book";
 import { buttonVariants } from "@/components/ui/button";
 import { getBook, getCatalog } from "@/lib/books";
 
@@ -46,6 +47,7 @@ export default async function BookPage({ params }: Props) {
           <p className="mt-1.5 text-muted-foreground">{book.subtitle}</p>
           <p className="text-muted-foreground">박상혁 지음</p>
           <BookProgress slug={book.slug} count={book.count} />
+          <SaveBook slug={book.slug} />
         </header>
         <ChapterList
           slug={book.slug}
