@@ -7,7 +7,7 @@ import { IN_APP } from "@/lib/target";
 const BUILD = process.env.NEXT_PUBLIC_BUILD;
 const PREFIX = "meslap-web-";
 const CACHE = PREFIX + BUILD;
-const SHELL = ["/", "/search", "/records", "/settings", "/offline"];
+const SHELL = ["/", "/search", "/records", "/settings", "/settings/about", "/settings/policy", "/offline"];
 const AT_ONCE = 6;
 /** 본문과 화면에 쓰는 글꼴 */
 const FONTS = ['400 1em "Gowun Batang"', '700 1em "Gowun Batang"', '1em "Pretendard Variable"', '1em "DM Mono"'];

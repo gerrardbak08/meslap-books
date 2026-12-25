@@ -1,4 +1,4 @@
-// 기존 앱(../index.html, ../books/*.json)의 책 내용을 content/ 로 옮긴다.
+// 기존 앱(../index.html, ../books/*.json)의 책 내용과 소개 글을 content/ 로 옮긴다.
 // 실행: npm run import-books
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,30 @@ export async function readLegacyCatalog() {
   const match = html.match(/const BOOK_CATALOG = (\[[\s\S]*?\n\]);/);
   if (!match) throw new Error("index.html에서 BOOK_CATALOG를 찾지 못했습니다.");
   return JSON.parse(match[1]);
+}
+
+// index.html 안에 `const 이름 = { ... };` 꼴로 들어 있는 자료를 읽는다.
+async function readLegacyObject(name) {
+  const html = await readFile(path.join(legacyDir, "index.html"), "utf8");
+  const match = html.match(new RegExp(`const ${name} = (\\{[\\s\\S]*?\\n\\});`));
+  if (!match) throw new Error(`index.html에서 ${name}을 찾지 못했습니다.`);
+  return JSON.parse(match[1]);
+}
+
+/** 소개 화면의 글: 메스랩북스, 저자, 공동체. */
+export async function readLegacyAbout() {
+  const publisher = await readLegacyObject("PUBLISHER");
+  const { author, church } = await readLegacyObject("ABOUT");
+  return {
+    publisher: {
+      name: publisher.korName,
+      tagline: decode(publisher.tagline),
+      background: publisher.background.map(decode),
+      purpose: publisher.purpose.map(decode),
+    },
+    author: { name: author.name, lines: author.lines.map(decode) },
+    church: { name: church.name, lines: church.lines.map(decode) },
+  };
 }
 
 export async function readLegacyBook(slug) {
@@ -74,6 +98,7 @@ async function main() {
     });
   }
   await writeFile(path.join(contentDir, "catalog.json"), JSON.stringify(catalog, null, 2) + "\n");
+  await writeFile(path.join(contentDir, "about.json"), JSON.stringify(await readLegacyAbout(), null, 2) + "\n");
   console.log(`${catalog.length}권, ${catalog.reduce((sum, book) => sum + book.count, 0)}편을 옮겼습니다.`);
 }
 

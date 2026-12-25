@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
-import { contentDir, convertBlock, decode, readLegacyBook, readLegacyCatalog } from "./import-books.mjs";
+import { contentDir, convertBlock, decode, legacyDir, readLegacyBook, readLegacyCatalog } from "./import-books.mjs";
 
 const readJson = async (file) => JSON.parse(await readFile(path.join(contentDir, file), "utf8"));
 
@@ -38,6 +38,28 @@ test("모든 책의 글과 본문이 원본과 한 글자도 다르지 않다", 
       assert.deepEqual(now[i].blocks.flatMap(textOf), article.blocks.flatMap(textOf).map(unescape), article.id);
     });
   }
+});
+
+// 가져오기 코드와 무관하게 기존 앱의 소개 글을 읽는다.
+const legacyConst = async (name) => {
+  const html = await readFile(path.join(legacyDir, "index.html"), "utf8");
+  return JSON.parse(html.match(new RegExp(`const ${name} = (\\{[\\s\\S]*?\\n\\});`))[1]);
+};
+
+test("소개 글이 기존 앱과 한 글자도 다르지 않다", async () => {
+  const about = await readJson("about.json");
+  const publisher = await legacyConst("PUBLISHER");
+  const { author, church } = await legacyConst("ABOUT");
+  assert.deepEqual(about, {
+    publisher: {
+      name: publisher.korName,
+      tagline: publisher.tagline,
+      background: publisher.background.map(unescape),
+      purpose: publisher.purpose.map(unescape),
+    },
+    author: { name: author.name, lines: author.lines.map(unescape) },
+    church: { name: church.name, lines: church.lines.map(unescape) },
+  });
 });
 
 test("모든 책에 표지가 있다", async () => {

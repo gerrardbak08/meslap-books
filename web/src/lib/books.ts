@@ -42,7 +42,7 @@ const catalogSchema = z.array(
 export type Block = z.infer<typeof blockSchema>;
 export type BookMeta = z.infer<typeof catalogSchema>[number];
 
-async function readContent(file: string): Promise<unknown> {
+export async function readContent(file: string): Promise<unknown> {
   return JSON.parse(await readFile(path.join(process.cwd(), "content", file), "utf8"));
 }
 

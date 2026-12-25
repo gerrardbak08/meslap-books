@@ -18,7 +18,7 @@ export function BottomNav() {
     <nav aria-label="주 메뉴" className="fixed inset-x-0 bottom-0 border-t bg-background pb-safe">
       <div className="mx-auto flex max-w-app">
         {ITEMS.map(({ label, href, icon: Icon }) => {
-          const active = pathname === href;
+          const active = pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
           return (
             <Link
               key={href}

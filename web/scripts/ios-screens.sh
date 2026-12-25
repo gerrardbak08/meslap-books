@@ -107,6 +107,8 @@ shot 02-book /books/prayer
 WAIT=18 shot 05-search "/search?q=%EC%84%B1%EB%A0%B9%EC%B6%A9%EB%A7%8C"
 shot 06-records /records
 shot 07-settings /settings
+shot 14-about /settings/about
+shot 15-policy /settings/policy
 shot 08-missing /books/none
 shot 03-reader-first "/books/prayer/$FIRST"
 shot 04-reader "/books/prayer/$FIRST"
