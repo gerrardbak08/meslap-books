@@ -45,6 +45,7 @@ class MainViewController: CAPBridgeViewController {
         webView?.backgroundColor = background
         webView?.scrollView.backgroundColor = background
         #if DEBUG
+        useStartThemeIfAsked()
         watchInsetsIfAsked()
         #endif
     }
@@ -66,32 +67,51 @@ class MainViewController: CAPBridgeViewController {
     // 여기부터는 시험할 때만 쓰는 코드다. 앱스토어에 올리는 앱에는 들어가지 않는다.
     // 화면 엔진(WebKit)이 밖에 내놓지 않은 값을 읽는 곳이 있어, 올리는 앱에 넣어서는 안 된다.
     #if DEBUG
+    // 시험할 때 원하는 화면과 화면 색으로 연다. 실행 인자로 고른다.
+    //   -StartPath "/books/prayer"  첫 화면 대신 그 화면에서 바로 연다
+    //   -StartTheme dark            화면 색 (light, paper, dark, system)
+    //   -StartAction kill           -StartDelay초 뒤에 화면을 그리는 프로세스를 죽인다. 아이폰이 메모리를 거둬 갈 때와 같다
+    //   -StartAction again          예전 방법. 첫 화면을 연 뒤, -StartDelay초 뒤에 -StartPath 화면을 한 번 더 불러온다.
+    //                               이렇게 열면 화면이 밀릴 수 있다. 밀리는 것을 다시 보일 때만 쓴다
+    //   -StartDelay 2               몇 초 뒤에 할지. 주지 않으면 2초
     private var usedStartOptions = false
 
-    /// 시험할 때 원하는 화면과 화면 색으로 열어 본다. 실행 인자로 고른다.
-    ///   -StartPath "/books/prayer"  첫 화면이 뜬 뒤 그 화면으로 한 번 더 옮겨 간다
-    ///   -StartTheme dark            화면 색 (light, paper, dark, system)
-    ///   -StartDelay 2               몇 초 뒤에 옮겨 갈지. 주지 않으면 2초
-    ///   -StartAction kill           옮겨 가는 대신 화면을 그리는 프로세스를 죽인다. 아이폰이 메모리를 거둬 갈 때와 같다
+    /// -StartPath로 받은 화면의 주소. 받지 않았으면 없다.
+    private func startURL() -> URL? {
+        guard let path = UserDefaults.standard.string(forKey: "StartPath"),
+              let base = bridge?.config.serverURL else { return nil }
+        return URL(string: path, relativeTo: base)
+    }
+
+    /// 화면 색은 화면 쪽(next-themes)이 localStorage의 "theme"에서 읽는다. 화면을 불러오기 전에 넣어 둔다.
+    private func useStartThemeIfAsked() {
+        guard let theme = UserDefaults.standard.string(forKey: "StartTheme"),
+              ["light", "paper", "dark", "system"].contains(theme) else { return }
+        let script = WKUserScript(
+            source: "localStorage.setItem('theme', '\(theme)')",
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
+        webView?.configuration.userContentController.addUserScript(script)
+    }
+
+    /// 찍을 화면을 처음부터 바로 연다.
+    /// 첫 화면을 불러오라는 말 바로 뒤에 찍을 화면을 불러오라고 하면, 첫 화면은 들어오지 못하고 찍을 화면만 들어온다.
+    /// 첫 화면이 들어온 뒤에 한 번 더 불러와서는 안 된다. 첫 화면이 그려지기 직전에 두 번째 화면이 들어오면
+    /// 화면 엔진이 여백을 화면 쪽에 끝내 전하지 못해, 화면 맨 위가 시계 밑으로 밀려 들어간다.
+    /// 2026년 12월 25일에 가상 아이폰(iOS 27.2)에서 재어 확인했다. 앱을 쓰는 사람은 이 길을 지나지 않는다.
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        guard UserDefaults.standard.string(forKey: "StartAction") != "again", let url = startURL() else { return }
+        NSLog("INSETS open %@", url.path)
+        _ = webView?.load(URLRequest(url: url))
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         let options = UserDefaults.standard
-        let path = options.string(forKey: "StartPath")
-        let theme = options.string(forKey: "StartTheme")
-        let action = options.string(forKey: "StartAction")
-        guard !usedStartOptions, path != nil || theme != nil || action != nil,
-              let base = bridge?.config.serverURL,
-              let url = URL(string: path ?? "/", relativeTo: base) else { return }
+        guard !usedStartOptions, let action = options.string(forKey: "StartAction") else { return }
         usedStartOptions = true
-        // 화면 색은 화면 쪽(next-themes)이 localStorage의 "theme"에서 읽는다. 화면이 그려지기 전에 넣어 둔다.
-        if let theme, ["light", "paper", "dark", "system"].contains(theme) {
-            let script = WKUserScript(
-                source: "localStorage.setItem('theme', '\(theme)')",
-                injectionTime: .atDocumentStart,
-                forMainFrameOnly: true
-            )
-            webView?.configuration.userContentController.addUserScript(script)
-        }
         let delay = options.object(forKey: "StartDelay") == nil ? 2 : options.double(forKey: "StartDelay")
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let webView = self?.webView else { return }
@@ -106,7 +126,7 @@ class MainViewController: CAPBridgeViewController {
                 } else {
                     NSLog("INSETS kill 죽이는 방법이 없음")
                 }
-            } else {
+            } else if action == "again", let url = self?.startURL() {
                 NSLog("INSETS load %@", url.path)
                 _ = webView.load(URLRequest(url: url))
             }

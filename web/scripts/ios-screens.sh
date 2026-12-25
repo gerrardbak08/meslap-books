@@ -158,6 +158,7 @@ look_closer() {
 }
 
 # 이름과 주소를 받아, 그 화면에서 앱을 열고 찍는다. 주소가 없으면 첫 화면이다.
+# 앱은 첫 화면을 거치지 않고 그 화면에서 바로 열린다. 첫 화면을 연 뒤에 한 번 더 불러오면 화면이 밀릴 수 있다(CapacitorView.swift).
 # THEME을 주면 앱에서 그 화면 색(light, paper, dark, system)을 고른 것으로 연다. 고른 색은 다음에 열 때도 남는다.
 # 찍은 뒤에는 화면이 밀리지 않았는지 앱에 물어 insets.txt에 적는다.
 shot() {
@@ -232,13 +233,13 @@ THEME=paper shot 13-paper-on-dark-phone "/books/prayer/$FIRST"
 THEME=system shot 09-shelf-dark
 shot 10-reader-dark "/books/prayer/$FIRST"
 
-# 화면이 밀리는 까닭을 찾는 실험. 세 가지 경우를 섞어 가며 되풀이한다.
-#   load: 첫 화면이 뜬 뒤 다른 화면으로 한 번 더 옮겨 간다. 위에서 화면을 찍을 때 쓰는 방법이다.
-#         옮겨 가기까지 기다리는 시간을 바꿔 가며 본다.
-#   cold: 앱을 그냥 연다. 쓰는 사람이 앱을 여는 것과 같다.
-#   kill: 화면을 그리는 프로세스를 죽인다. 아이폰이 메모리를 거둬 갔다가 앱으로 돌아올 때와 같다.
-#   quiet, coldq, killq: 각각 load, cold, kill과 같되 앱이 여백 값을 기록하지 않는다.
-#         기록하는 일이 결과를 바꾸는지 견주려는 것이다.
+# 화면을 여는 방법을 고친 것이 맞는지 보는 실험. 세 가지 경우를 섞어 가며 되풀이한다.
+#   direct: 지금 방법. 첫 화면을 거치지 않고 찍을 화면에서 바로 연다. 위에서 화면을 찍을 때 쓰는 방법이다.
+#   again:  예전 방법. 첫 화면을 연 뒤 조금 기다렸다가 찍을 화면을 한 번 더 불러온다.
+#           이 방법에서는 밀리는 것이 다시 나와야 한다. 나오지 않으면 재는 방법부터 의심한다.
+#   back:   글을 읽던 화면에서 화면을 그리는 프로세스를 죽인다. 아이폰이 메모리를 거둬 갔다가 앱으로 돌아올 때와 같고,
+#           앱이 읽던 화면을 스스로 다시 불러와야 한다.
+#   directq, backq: 각각 direct, back과 같되 앱이 여백 값을 기록하지 않는다. 기록하는 일이 결과를 바꾸는지 견주려는 것이다.
 # 실험은 이 스크립트가 시작한 지 38분이 되면 그친다. 시험 실행 전체가 60분을 넘기면 GitHub이 통째로 취소해,
 # 뒤에 오는 "실제 아이폰용으로 만들어 보기"와 지금까지 모은 결과까지 잃기 때문이다.
 EXPERIMENT_ENDS=${EXPERIMENT_ENDS:-2280}
@@ -253,18 +254,18 @@ if ! grep -qE "^[0-9][0-9]-[^ +]+ (ok|shifted)( |$)" "$OUT/insets.txt"; then
   EXPERIMENT_NOTE="실험: 화면을 찍는 동안 앱이 한 번도 답하지 않아 하지 않음"
 else
   for round in 1 2 3; do
-    for delay in 0.2 0.5 0.8 1.1 1.4 1.7 2.0 2.5 3.5 6.0; do
+    for n in 1 2 3 4 5; do
       if late; then break 2; fi
-      sample "load-$delay-r$round" "$(awk "BEGIN { print $delay + 5 }")" -InsetLog 1 -StartPath /records -StartDelay "$delay"
+      sample "direct-r$round-$n" 5 -InsetLog 1 -StartPath /records
+      sample "directq-r$round-$n" 5 -StartPath /records
     done
-    for n in 1 2 3; do
+    for delay in 0.8 1.1; do
       if late; then break 2; fi
-      sample "quiet-r$round-$n" 7 -StartPath /records
-      sample "cold-r$round-$n" 5 -InsetLog 1
-      sample "coldq-r$round-$n" 5
-      sample "kill-r$round-$n" 9 -InsetLog 1 -StartAction kill -StartDelay 3
-      sample "killq-r$round-$n" 9 -StartAction kill -StartDelay 3
+      sample "again-$delay-r$round" "$(awk "BEGIN { print $delay + 5 }")" -InsetLog 1 -StartAction again -StartPath /records -StartDelay "$delay"
     done
+    if late; then break; fi
+    sample "back-r$round" 10 -InsetLog 1 -StartPath "/books/prayer/$FIRST" -StartAction kill -StartDelay 4
+    sample "backq-r$round" 10 -StartPath "/books/prayer/$FIRST" -StartAction kill -StartDelay 4
   done
 fi
 if [ -n "$EXPERIMENT_NOTE" ]; then echo "$EXPERIMENT_NOTE"; fi
@@ -301,7 +302,7 @@ tail -c 60000000 "$OUT/samples/webkit.txt" > "$OUT/webkit-log.txt" || true
     split($1, part, "+")
     kind = part[1]
     if (kind ~ /^[0-9][0-9]-/) kind = "화면"
-    else if (kind ~ /^load-/) sub(/-r[0-9]+$/, "", kind)
+    else if (kind ~ /^again-/) sub(/-r[0-9]+$/, "", kind)
     else sub(/-.*$/, "", kind)
     if (part[2] != "") kind = kind "+" part[2]
     count[kind " " $2]++
