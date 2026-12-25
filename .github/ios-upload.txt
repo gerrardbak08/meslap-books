@@ -15,4 +15,4 @@
 # build
 #   Apple에 올릴 때마다 앞서 올린 것보다 큰 숫자를 적습니다. 같은 숫자는 Apple이 받지 않습니다.
 action=rehearse
-build=1
+build=2

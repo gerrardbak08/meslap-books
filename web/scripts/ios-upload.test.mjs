@@ -120,14 +120,48 @@ test("설정 파일은 Xcode가 읽는 모양(plist)이고, 다시 읽으면 넣
 
 // Xcode가 알아듣는 설정 항목은 판마다 달라진다. 맥에서 `xcodebuild -help`가 내놓는 목록이 기준이므로
 // 올리기 전에 그 목록과 맞춰 본다. 아래는 그 목록의 모양만 흉내 낸 것이다.
+// 2026-12-26 GitHub의 맥(Xcode 26.6)이 내놓은 `xcodebuild -help`의 글에서 우리가 쓰는 항목과 그 둘레만 그대로 옮겼다.
 const HELP = [
-  "Usage: xcodebuild [-project <projectname>] ...",
+  "Usage: xcodebuild [-project <projectname>] [[-target <targetname>]...|-alltargets] [-configuration <configurationname>] [<buildsetting>=<value>]... [<buildaction>]...",
+  "       xcodebuild -exportArchive -archivePath <xcarchivepath> [-exportPath <destinationpath>] -exportOptionsPlist <plistpath>",
+  "",
+  "Options:",
+  "    -exportOptionsPlist PATH                                 specifies a path to a plist file that configures archive exporting",
   "",
   "Available keys for -exportOptionsPlist:",
   "",
-  ...["destination", "manageAppVersionAndBuildNumber", "method", "signingStyle", "teamID", "testFlightInternalTestingOnly"].flatMap(
-    (key) => [`\t${key} : String`, "", "\t\t설명.", ""],
-  ),
+  "\tdestination : String",
+  "",
+  "\t\tDetermines whether the app is exported locally or uploaded to Apple. Options are export or upload. The available options vary based on the selected distribution method. Defaults to export.",
+  "",
+  "\tdistributionBundleIdentifier : String",
+  "",
+  "\t\tReformat archive to focus on eligible target bundle identifier. Defaults to top level bundle identifier.",
+  "",
+  "\tmanageAppVersionAndBuildNumber : Bool",
+  "",
+  "\t\tShould Xcode manage the app's build number when uploading to App Store Connect? Defaults to YES.",
+  "",
+  "\tmethod : String",
+  "",
+  "\t\tDescribes how Xcode should export the archive. Available options: app-store-connect, release-testing, enterprise, debugging, developer-id, mac-application, and validation. The list of options varies based on the type of archive. Defaults to debugging. Additional options include app-store (deprecated: use app-store-connect), ad-hoc (deprecated: use release-testing), and development (deprecated: use debugging).",
+  "",
+  "\tsigningStyle : String",
+  "",
+  "\t\tThe signing style to use when re-signing the app for distribution. Options are manual or automatic. Apps that were automatically signed when archived default to automatic. Apps that were manually signed when archived default to manual. If your archive is manually signed and you choose to automatically sign when distributing, then Xcode will create provisioning profiles and managed cloud signing certificates as necessary, but will not register devices, register app IDs, or modify app ID settings.",
+  "",
+  "\tteamID : String",
+  "",
+  "\t\tThe Developer team to use for this export. Defaults to the team used to build the archive.",
+  "",
+  "\ttestFlightInternalTestingOnly : Bool",
+  "",
+  "\t\tWhen enabled, this build cannot be distributed via external TestFlight or the App Store. This is recommended for pull requests, development branches, and other builds that are not suitable for external distribution.",
+  "",
+  "\tuploadSymbols : Bool",
+  "",
+  "\t\tFor App Store exports, should the package include symbols? Defaults to YES.",
+  "",
 ].join("\n");
 
 test("Xcode가 아는 항목만 썼으면 문제를 찾지 않는다", () => {
@@ -135,7 +169,7 @@ test("Xcode가 아는 항목만 썼으면 문제를 찾지 않는다", () => {
 });
 
 test("Xcode가 모르는 항목을 쓰면 그 항목을 알린다", () => {
-  const older = HELP.replace("\ttestFlightInternalTestingOnly : String", "\tsomethingElse : String");
+  const older = HELP.replace("\ttestFlightInternalTestingOnly : Bool", "\tsomethingElse : String");
   const problems = helpProblems(older, exportSettings({ action: "upload", teamId: "ABCDE12345" }));
   assert.equal(problems.length, 1);
   assert.match(problems[0], /testFlightInternalTestingOnly/);
@@ -503,6 +537,24 @@ test("가릴 것이 없는 글은 그대로 둔다", () => {
   assert.equal(redact(log, [{ value: "", label: "키 번호" }, ...KNOWN]), log);
 });
 
+// 2026-12-26 연습 실행의 기록에서 가져온 줄들. 그림 파일 이름의 "@2x"를 메일 주소로 보고 가린 적이 있다.
+test("그림 파일 이름(@2x.png)은 메일 주소로 보지 않는다", () => {
+  const log = [
+    "note: Emplaced /Users/runner/work/_temp/made/build/Applications/App.app/AppIcon60x60@2x.png (in target 'App' from project 'App')",
+    "아이콘 파일: AppIcon60x60@2x.png, AppIcon76x76@2x~ipad.png",
+    "LaunchImage@3x.png",
+  ].join("\n");
+  assert.equal(redact(log, KNOWN), log);
+  assert.equal(redact("Account: gildong.hong@example.com (AppIcon60x60@2x.png)", []), "Account: <메일> (AppIcon60x60@2x.png)");
+  // 그림 파일 이름이 아니면, 주소의 뒤쪽이 숫자와 x로 시작해도 메일 주소로 보고 가린다.
+  assert.equal(redact("gildong@2x.kr, gildong@2x.png.example.com, gildong@3x.company", []), "<메일>, <메일>, <메일>");
+});
+
+// 이름이 아는 꼴로 한 번도 나오지 않으면 찾지 못한다. 그래서 가린 사본도 공개되지 않는 곳에만 둔다.
+test("처음 보는 꼴로만 적힌 이름은 찾지 못한다", () => {
+  assert.deepEqual(privateNames("error: exportArchive: The data couldn’t be read. (Hong Gildong, ABCDE12345)"), []);
+});
+
 // ── 실패한 까닭을 쉬운 말로 ─────────────────────────────────────────────────────────
 
 test("관리자 권한이 없는 키라서 서명을 받지 못했으면 그렇게 알린다", () => {
@@ -720,7 +772,9 @@ test("연습: 키 없이 내보내기를 해 보아 설정 파일을 Xcode가 �
   assert.match(used, /<key>destination<\/key>\n\t<string>export<\/string>/);
   assert.equal(called(result, "-lint").length, 1);
   assert.match(result.shown, /설정 파일이 틀렸다는 글은 없었습니다/);
-  assert.match(result.files["export-rehearsal.log.txt"], /No signing certificate/);
+  assert.match(result.files["export-rehearsal.log.txt"], /^error: exportArchive No profiles for 'com\.meslap\.books' were found$/m);
+  // Xcode가 따로 남긴 자세한 기록도 모아 둔다.
+  assert.match(result.files["export-IDEDistribution.standard.log.txt"], /teamID='0000000000', teamName='\(null\)'/);
 });
 
 test("연습: Xcode가 설정 값을 받지 않으면 실패로 알린다", async () => {
@@ -731,7 +785,7 @@ test("연습: Xcode가 설정 값을 받지 않으면 실패로 알린다", asyn
 });
 
 test("이 Xcode가 모르는 설정 항목이 있으면 앱을 만들기 전에 멈춘다", async () => {
-  const older = (place) => writeFileSync(join(place.fake, "help.txt"), HELP.replace("\ttestFlightInternalTestingOnly : String", ""));
+  const older = (place) => writeFileSync(join(place.fake, "help.txt"), HELP.replace("\ttestFlightInternalTestingOnly : Bool", ""));
   const result = await upload("rehearse", { arrange: older });
   assert.equal(result.code, 1, result.shown);
   assert.match(result.shown, /testFlightInternalTestingOnly/);
@@ -862,7 +916,7 @@ test("서명 받아 보기: 화면과 결과 파일에는 이름과 번호가 �
   // Xcode가 불린 말을 기록에 적어 두었더라도 키 번호와 발급자 번호는 가려진다.
   assert.match(
     result.files["export-IDEDistribution.standard.log.txt"],
-    /\/AuthKey_<키 번호>\.p8 -authenticationKeyID <키 번호> -authenticationKeyIssuerID <발급자 번호>\n$/,
+    /\/AuthKey_<키 번호>\.p8 -authenticationKeyID <키 번호> -authenticationKeyIssuerID <발급자 번호>$/m,
   );
 });
 
@@ -875,18 +929,19 @@ test("서명 받아 보기: 관리자 권한이 없는 키라서 서명을 받�
   nothingPrivate(result);
   nothingLeft(result);
   assert.match(result.files["export.log.txt"], /Cloud signing permission error\nerror: exportArchive: Team "<이름>" does not have permission/);
-  // 이름이 어떤 꼴로 적혔는지 모르는 기록에서도, 다른 기록에서 알아낸 이름은 가린다.
-  assert.match(result.files["export-IDEDistribution.standard.log.txt"], /^Resolved team: <이름> \/ <팀 번호>\n/);
+  // 이름이 어떤 꼴로 적혔는지 모르는 줄에서도, 다른 줄에서 알아낸 이름은 가린다.
+  assert.match(result.files["export-IDEDistribution.standard.log.txt"], /^Resolved team: <이름> \/ <팀 번호>$/m);
+  assert.match(result.files["export-IDEDistribution.standard.log.txt"], /teamID='<팀 번호>', teamName='<이름>'/);
 });
 
 test("서명 받아 보기: 모르는 까닭으로 실패하면 지어내지 않고 기록을 읽어야 한다고 알린다", async () => {
   const result = await upload("sign", { env: { ...SECRETS, FAKE_EXPORT: "strange" }, apple: { ...REGISTERED, [APPS]: [200, { data: [] }] } });
   assert.equal(result.code, 1, result.shown);
   assert.match(result.shown, /까닭을 바로 알 수 없습니다/);
-  // 이름이 처음 보는 꼴로만 적혀 있으면 가린 사본에도 남을 수 있다. 그래서 사본도 공개되지 않는 곳에만 둔다.
-  // 화면에는 Xcode가 쓴 글을 아예 옮기지 않으므로 어떤 꼴이든 나오지 않는다.
-  nothingPrivate({ shown: result.shown, files: {} });
-  assert.doesNotMatch(result.files["export.log.txt"], /ABCDE12345/);
+  // Xcode가 쓴 글에는 이름이 처음 보는 꼴로 적혀 있지만, 자세한 기록(teamName='...')에서 알아낸 이름이라 함께 가려진다.
+  nothingPrivate(result);
+  nothingLeft(result);
+  assert.match(result.files["export.log.txt"], /The data couldn’t be read\. \(<이름>, <팀 번호>\)/);
 });
 
 test("서명 받아 보기: 받은 서명이 배포용이 아니면 실패로 알린다", async () => {

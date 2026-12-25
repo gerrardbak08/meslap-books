@@ -243,6 +243,11 @@ export function privateNames(text) {
   return [...names].filter((name) => !TEAM.test(name) && name !== "(null)");
 }
 
+// 그림 파일 이름의 배율 표시("AppIcon60x60@2x.png")는 메일 주소처럼 생겼지만 메일 주소가 아니다.
+// 이것까지 가리면 기록에서 어느 파일인지 알 수 없게 된다. 그림 파일로 끝나는 것만 빼고, 나머지는 메일 주소로 보고 가린다.
+const IMAGE_SCALE = String.raw`\d+x\.(?:png|jpe?g|gif|pdf|heic|webp|svg)(?![A-Za-z0-9-]|\.[A-Za-z0-9])`;
+const EMAIL = new RegExp(String.raw`[A-Za-z0-9._%+-]+@(?!${IMAGE_SCALE})[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+`, "g");
+
 /**
  * Xcode와 Apple이 쓴 글에서 이름과 번호를 가린다. known은 미리 아는 값({ value, label })이다.
  * 그 밖에 서명 이름 자리의 이름과 팀 번호, 키 파일의 내용, 이름표, 메일 주소를 가린다.
@@ -258,7 +263,7 @@ export function redact(text, known) {
     .replace(/-----BEGIN [A-Z ]+-----[\s\S]*?-----END [A-Z ]+-----/g, "<키>")
     .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "<이름표>")
     .replace(IDENTITY, "$1<이름>$3<팀 번호>$5")
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g, "<메일>");
+    .replace(EMAIL, "<메일>");
 }
 
 // 실패했을 때 Xcode와 Apple이 남기는 글과 그 뜻. 첫 줄은 Apple 개발자 포럼(698117)에서 확인한 글이고,

@@ -52,11 +52,22 @@ case " $* " in
     out=$(after -exportPath "$@")
     cp "$options" "$FAKE/used-options.plist"
     if [ -n "$key" ]; then cp "$key" "$FAKE/used-key.p8"; fi
+    # 자세한 기록. 팀을 적는 꼴과 "Created bundle" 줄은 2026-12-26 진짜 Xcode 26.6이 남긴 것과 같다.
+    # 키가 없으면 Xcode는 계정을 찾지 못해 팀 이름을 모른다. 키가 있으면 이름이 줄마다 적힌다고 본다.
+    detail="$FAKE/made.xcdistributionlogs/IDEDistribution.standard.log"
     mkdir -p "$FAKE/made.xcdistributionlogs"
-    echo "Resolved team: Hong Gildong / ABCDE12345" > "$FAKE/made.xcdistributionlogs/IDEDistribution.standard.log"
-    # 진짜 Xcode가 자세한 기록에 불린 말(키 번호와 키 파일의 자리가 든)을 적는지는 모른다. 적는다고 보고 시험한다.
-    { printf 'Invocation: xcodebuild'; printf ' %s' "$@"; echo; } >> "$FAKE/made.xcdistributionlogs/IDEDistribution.standard.log"
-    echo "2026-12-26 03:04:05.678 xcodebuild[123:456] [MT] IDEDistribution: Created bundle at path \"$FAKE/made.xcdistributionlogs\"."
+    if [ -n "$key" ]; then
+      team="teamID='ABCDE12345', teamName='Hong Gildong'"
+      # 이름이 다른 꼴로도 적히는지, 불린 말(키 번호와 키 파일의 자리)이 적히는지는 모른다. 적힌다고 보고 시험한다.
+      echo "Resolved team: Hong Gildong / ABCDE12345" > "$detail"
+      { printf 'Invocation: xcodebuild'; printf ' %s' "$@"; echo; } >> "$detail"
+    else
+      team="teamID='0000000000', teamName='(null)'"
+      : > "$detail"
+      echo "2026-12-26 03:04:05 +0000 [MT] Failed to find an account with App Store Connect access for team <IDEProvisioningBasicTeam: 0x600002ec3c20; $team>" >> "$detail"
+    fi
+    echo "2026-12-26 03:04:05 +0000 [MT] Running step: IDEDistributionTeamStep with <IDEDistributionContext: 0x7f86bd9a0310; team(resolved)=\"<IDEProvisioningBasicTeam: 0x600002ec3c20; $team>\">" >> "$detail"
+    echo "2026-12-26 03:04:05.678 xcodebuild[123:456] [MT] IDEDistribution: -[IDEDistributionLogging _createLoggingBundleAtPath:]: Created bundle at path \"$FAKE/made.xcdistributionlogs\"."
     how=${FAKE_EXPORT:-ok}
     # 키 없이는 서명을 받을 수 없다.
     if [ "$how" = ok ] && [ -z "$key" ]; then how=unsigned; fi
@@ -70,7 +81,8 @@ case " $* " in
         echo "** EXPORT SUCCEEDED **"
         ;;
       unsigned)
-        echo 'error: exportArchive: No signing certificate "iOS Distribution" found'
+        echo "error: exportArchive No profiles for 'com.meslap.books' were found"
+        echo
         echo "** EXPORT FAILED **"
         exit 70
         ;;
