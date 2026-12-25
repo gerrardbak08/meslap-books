@@ -1,5 +1,5 @@
 // 홈 화면 아이콘 "책을 열면 빛"을 그려, 앱이 쓰는 아이콘 파일을 모두 만든다.
-// 파란 바탕에 펼친 흰 책, 그 뒤로 반쯤 떠오른 노란 해. 색은 src/app/globals.css의 밝은 화면 색을 그대로 가져온다.
+// 먹색 바탕에 펼친 흰 책, 책 위로 반쯤 떠오른 금색 해. 색은 src/app/globals.css의 밝은 화면 색을 그대로 가져온다.
 // 모양이나 색을 바꿀 때는 이 파일(또는 globals.css)을 고친 뒤 다시 실행한다. 그림 파일을 직접 고치지 않는다.
 // 실행: npm run make-icons
 import { readFile, writeFile } from "node:fs/promises";
@@ -11,16 +11,22 @@ const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // 그림은 가로세로 1024칸 위에 그린다.
 const CANVAS = 1024;
-// 해: 책 뒤에 있어 위쪽 절반쯤만 보인다.
-const SUN = { x: 512, y: 461.5, radius: 200 };
+const MIDDLE = CANVAS / 2;
 // 책: 펼친 두 장. 바깥쪽이 높고 가운데(책등)가 낮다. 오른쪽 장은 왼쪽 장을 뒤집은 것이다.
-const LEFT_PAGE = [[190, 403.5], [512, 507.5], [512, 747.5], [190, 643.5]];
+const LEFT_PAGE = [[190, 431.5], [512, 535.5], [512, 735.5], [190, 631.5]];
 const PAGES = [LEFT_PAGE, LEFT_PAGE.map(([x, y]) => [CANVAS - x, y])];
-// 장의 가장자리를 이만큼 불려 꼭짓점을 둥글린다.
-const PAGE_EDGE = 15;
-// 두 장 사이의 골. 바탕색으로 칠한다. 맨 위는 조금 남겨 두 장이 이어져 보이게 한다.
-const GUTTER = { left: 501, top: 503.5, right: 523, bottom: 777.5 };
-// 해 꼭대기(261.5)부터 책 아래 끝(762.5)까지가 세로 한가운데에 온다.
+// 장의 가장자리를 이만큼 불려 꼭짓점을 살짝 둥글린다.
+const PAGE_EDGE = 5;
+// 해와 두 장은 서로 닿지 않는 세 조각이다. 조각 사이의 틈은 이 너비다.
+const GAP = 14;
+// 해: 책 위로 반쯤 떠오른 원. 책에 가려질 아래쪽은 그리지 않고, 책 위 가장자리보다 틈만큼 위에서 끝낸다.
+const SUN = { x: MIDDLE, y: 493.5, radius: 210 };
+// 책 위 가장자리가 바깥으로 갈수록 올라가는 기울기, 그리고 해가 끝나는 선이 책등 위에서 지나는 높이.
+const PAGE_SLOPE = (LEFT_PAGE[1][1] - LEFT_PAGE[0][1]) / (LEFT_PAGE[1][0] - LEFT_PAGE[0][0]);
+const SUN_FLOOR = LEFT_PAGE[1][1] - GAP - PAGE_EDGE;
+// 두 장 사이의 골. 바탕색으로 칠해 두 장을 위에서 아래까지 가른다(아래로는 넉넉히 길게 둔다).
+const GUTTER = { left: MIDDLE - GAP / 2, top: LEFT_PAGE[1][1] - PAGE_EDGE - 1, right: MIDDLE + GAP / 2, bottom: LEFT_PAGE[2][1] + PAGE_EDGE + 40 };
+// 해 꼭대기(283.5)부터 책 아래 끝(740.5)까지가 세로 한가운데에 온다.
 // 브라우저가 그대로 보여 주는 그림은 모서리를 미리 깎아 둔다. 아이폰과 안드로이드는 스스로 깎으므로 네모를 가득 채워 준다.
 const ROUNDING = 224;
 
@@ -61,26 +67,38 @@ export function iconColors(css) {
     if (!found) throw new Error(`globals.css의 밝은 화면에서 --${name} 색을 찾지 못했습니다.`);
     return fromOklch(Number(found[1]), Number(found[2]), Number(found[3]));
   };
-  return { ground: token("accent"), book: token("background"), sun: token("mark-yellow") };
+  return { ground: token("foreground"), book: token("background"), sun: token("icon-sun") };
 }
 
 const hex = (color) => "#" + color.map((value) => value.toString(16).padStart(2, "0")).join("");
 
+// 그림 파일에 적는 숫자는 소수 둘째 자리까지만 적는다.
+const tidy = (value) => Number(value.toFixed(2));
+
 /** 주소창에 쓰는 그림(icon.svg). */
 export function iconSvg(colors) {
+  const ground = hex(colors.ground);
   const book = hex(colors.book);
   const page = (points) =>
     `  <polygon points="${points.map((point) => point.join(",")).join(" ")}" fill="${book}" stroke="${book}" stroke-width="${PAGE_EDGE * 2}" stroke-linejoin="round"/>`;
+  // 해가 보이는 곳: 책 위 가장자리(양옆으로 늘인 선)보다 틈만큼 위쪽.
+  const atSide = tidy(SUN_FLOOR - PAGE_SLOPE * MIDDLE);
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CANVAS} ${CANVAS}" role="img" aria-label="메스랩북스">`,
     "  <!-- scripts/make-icons.mjs가 만든 파일. 직접 고치지 않는다. -->",
-    `  <rect width="${CANVAS}" height="${CANVAS}" rx="${ROUNDING}" fill="${hex(colors.ground)}"/>`,
-    `  <circle cx="${SUN.x}" cy="${SUN.y}" r="${SUN.radius}" fill="${hex(colors.sun)}"/>`,
+    `  <clipPath id="above-book"><polygon points="0,0 ${CANVAS},0 ${CANVAS},${atSide} ${MIDDLE},${SUN_FLOOR} 0,${atSide}"/></clipPath>`,
+    `  <rect width="${CANVAS}" height="${CANVAS}" rx="${ROUNDING}" fill="${ground}"/>`,
+    `  <circle cx="${SUN.x}" cy="${SUN.y}" r="${SUN.radius}" fill="${hex(colors.sun)}" clip-path="url(#above-book)"/>`,
     ...PAGES.map(page),
-    `  <rect x="${GUTTER.left}" y="${GUTTER.top}" width="${GUTTER.right - GUTTER.left}" height="${GUTTER.bottom - GUTTER.top}" fill="${hex(colors.ground)}"/>`,
+    `  <rect x="${GUTTER.left}" y="${GUTTER.top}" width="${GUTTER.right - GUTTER.left}" height="${GUTTER.bottom - GUTTER.top}" fill="${ground}"/>`,
     "</svg>",
     "",
   ].join("\n");
+}
+
+// 해가 끝나는 선까지 거리. 선 위쪽(해가 보이는 쪽)이면 음수.
+function sunFloorDistance(x, y) {
+  return (y + PAGE_SLOPE * Math.abs(x - MIDDLE) - SUN_FLOOR) / Math.hypot(1, PAGE_SLOPE);
 }
 
 // 둥근 네모의 가장자리까지 거리. 안쪽이면 음수.
@@ -121,8 +139,8 @@ export function drawIcon(size, colors, { rounded = false } = {}) {
     for (let column = 0; column < size; column += 1) {
       const x = (column + 0.5) * step;
       const y = (row + 0.5) * step;
-      // 뒤에서부터 차례로 칠한다: 바탕, 해, 책, 두 장 사이의 골.
-      const onSun = cover(Math.hypot(x - SUN.x, y - SUN.y) - SUN.radius);
+      // 차례로 칠한다: 바탕, 해(책 위쪽만), 책, 두 장 사이의 골.
+      const onSun = cover(Math.max(Math.hypot(x - SUN.x, y - SUN.y) - SUN.radius, sunFloorDistance(x, y)));
       const onBook = cover(Math.min(...PAGES.map((page) => polygonDistance(x, y, page))) - PAGE_EDGE);
       const onGutter = cover(rectDistance(x, y, GUTTER));
       const at = (row * size + column) * 4;

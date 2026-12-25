@@ -5,8 +5,8 @@ import zlib from "node:zlib";
 import manifest from "../src/app/manifest.ts";
 import { ICON_FILES, ICON_SVG, drawIcon, iconColors, iconSvg } from "./make-icons.mjs";
 
-// 홈 화면 아이콘 "책을 열면 빛": 파란 바탕에 펼친 흰 책, 그 뒤로 반쯤 떠오른 노란 해.
-// 색은 따로 정하지 않고 앱의 밝은 화면 색(globals.css)을 그대로 쓴다.
+// 홈 화면 아이콘 "책을 열면 빛": 먹색 바탕에 펼친 흰 책, 책 위로 반쯤 떠오른 금색 해.
+// 바탕과 책은 앱의 밝은 화면 색(globals.css의 글자색과 바탕색)을 그대로 쓰고, 해의 금색만 아이콘용 색(--icon-sun)이다.
 const web = new URL("../", import.meta.url);
 const read = (path) => fs.readFileSync(new URL(path, web));
 
@@ -82,9 +82,9 @@ function token(name) {
 }
 const hex = (rgb) => "#" + rgb.map((v) => v.toString(16).padStart(2, "0")).join("");
 
-const ground = token("accent");
+const ground = token("foreground");
 const book = token("background");
-const sun = token("mark-yellow");
+const sun = token("icon-sun");
 
 // 네모를 가득 채우는 그림: 기기가 모서리를 스스로 깎는다.
 const full = [
@@ -99,7 +99,7 @@ const rounded = [
   ["public/icon-512.png", 512],
 ];
 
-test("아이콘의 바탕은 앱의 파란색, 펼친 책은 흰색, 해는 형광펜 노란색이다", () => {
+test("아이콘의 바탕은 앱의 글자색(먹색), 펼친 책은 흰색, 해는 금색이다", () => {
   for (const [path, size] of [...full, ...rounded]) {
     const png = readPng(path);
     assert.deepEqual([png.width, png.height], [size, size], `${path}의 크기`);
@@ -112,13 +112,31 @@ test("아이콘의 바탕은 앱의 파란색, 펼친 책은 흰색, 해는 형�
   }
 });
 
-test("해는 책 뒤에서 반만 보이고, 두 장 사이에는 바탕색 골이 있다", () => {
+test("해는 책 위로 반만 보이고, 두 장 사이에는 바탕색 골이 있다", () => {
   for (const [path, size] of [...full, ...rounded]) {
     const png = readPng(path);
     const at = (x, y) => png.at(Math.floor((x / 1024) * size), Math.floor((y / 1024) * size)).slice(0, 3);
-    // 해의 아래쪽 절반이 있을 자리는 책이 가린다.
-    assert.deepEqual(at(452, 560), book, `${path}: 해를 가린 책`);
+    // 해의 아래쪽 절반이 있을 자리에는 책이 있다.
+    assert.deepEqual(at(452, 560), book, `${path}: 해 아래쪽 자리의 책`);
     assert.deepEqual(at(512, 640), ground, `${path}: 두 장 사이의 골`);
+  }
+});
+
+// 해와 두 장은 서로 닿지 않는 세 조각이다. 조각 사이의 틈은 좁아서 큰 그림에서만 점으로 짚어 본다.
+test("해와 책은 닿지 않고 사이에 바탕색 틈이 있다", () => {
+  for (const [path, size] of [...full, ...rounded].filter(([, size]) => size >= 512)) {
+    const png = readPng(path);
+    const at = (x, y) => png.at(Math.floor((x / 1024) * size), Math.floor((y / 1024) * size)).slice(0, 3);
+    for (const x of [420, 604]) {
+      assert.deepEqual(at(x, 478), sun, `${path}: 틈 위쪽의 해 (${x})`);
+      assert.deepEqual(at(x, 494), ground, `${path}: 해와 책 사이의 틈 (${x})`);
+      assert.deepEqual(at(x, 510), book, `${path}: 틈 아래쪽의 책 (${x})`);
+    }
+    // 책등 바로 위: 해는 책에 닿기 전에 끝난다.
+    assert.deepEqual(at(512, 508), sun, `${path}: 책등 위의 해`);
+    assert.deepEqual(at(512, 524), ground, `${path}: 책등과 해 사이의 틈`);
+    // 두 장은 책등 맨 위에서도 이어지지 않는다.
+    assert.deepEqual(at(512, 545), ground, `${path}: 책등 맨 위의 골`);
   }
 });
 
