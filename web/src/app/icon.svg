@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="메스랩북스">
   <!-- scripts/make-icons.mjs가 만든 파일. 직접 고치지 않는다. -->
   <rect width="1024" height="1024" rx="224" fill="#135cce"/>
-  <rect x="262" y="262" width="500" height="500" rx="100" fill="none" stroke="#ffffff" stroke-width="96"/>
-  <polygon points="548,214 672,214 672,586 610,528 548,586" fill="#ffe17c"/>
+  <circle cx="512" cy="461.5" r="200" fill="#ffe17c"/>
+  <polygon points="190,403.5 512,507.5 512,747.5 190,643.5" fill="#ffffff" stroke="#ffffff" stroke-width="30" stroke-linejoin="round"/>
+  <polygon points="834,403.5 512,507.5 512,747.5 834,643.5" fill="#ffffff" stroke="#ffffff" stroke-width="30" stroke-linejoin="round"/>
+  <rect x="501" y="503.5" width="22" height="274" fill="#135cce"/>
 </svg>

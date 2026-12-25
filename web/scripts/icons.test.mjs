@@ -5,7 +5,7 @@ import zlib from "node:zlib";
 import manifest from "../src/app/manifest.ts";
 import { ICON_FILES, ICON_SVG, drawIcon, iconColors, iconSvg } from "./make-icons.mjs";
 
-// 홈 화면 아이콘 "ㅁ 책과 책갈피": 파란 바탕에 흰 책(둥근 네모 테두리)과 노란 책갈피.
+// 홈 화면 아이콘 "책을 열면 빛": 파란 바탕에 펼친 흰 책, 그 뒤로 반쯤 떠오른 노란 해.
 // 색은 따로 정하지 않고 앱의 밝은 화면 색(globals.css)을 그대로 쓴다.
 const web = new URL("../", import.meta.url);
 const read = (path) => fs.readFileSync(new URL(path, web));
@@ -84,7 +84,7 @@ const hex = (rgb) => "#" + rgb.map((v) => v.toString(16).padStart(2, "0")).join(
 
 const ground = token("accent");
 const book = token("background");
-const ribbon = token("mark-yellow");
+const sun = token("mark-yellow");
 
 // 네모를 가득 채우는 그림: 기기가 모서리를 스스로 깎는다.
 const full = [
@@ -99,16 +99,26 @@ const rounded = [
   ["public/icon-512.png", 512],
 ];
 
-test("아이콘의 바탕은 앱의 파란색, 책은 흰색, 책갈피는 형광펜 노란색이다", () => {
+test("아이콘의 바탕은 앱의 파란색, 펼친 책은 흰색, 해는 형광펜 노란색이다", () => {
   for (const [path, size] of [...full, ...rounded]) {
     const png = readPng(path);
     assert.deepEqual([png.width, png.height], [size, size], `${path}의 크기`);
     const at = (x, y) => png.at(Math.floor((x / 1024) * size), Math.floor((y / 1024) * size)).slice(0, 3);
     assert.deepEqual(at(512, 900), ground, `${path}: 책 아래쪽 바탕`);
-    assert.deepEqual(at(512, 512), ground, `${path}: 책 안쪽 바탕`);
-    assert.deepEqual(at(262, 512), book, `${path}: 책의 왼쪽 변`);
-    assert.deepEqual(at(512, 762), book, `${path}: 책의 아래쪽 변`);
-    assert.deepEqual(at(610, 380), ribbon, `${path}: 책갈피`);
+    assert.deepEqual(at(512, 230), ground, `${path}: 해 위쪽 바탕`);
+    assert.deepEqual(at(512, 330), sun, `${path}: 해`);
+    assert.deepEqual(at(350, 580), book, `${path}: 책의 왼쪽 장`);
+    assert.deepEqual(at(674, 580), book, `${path}: 책의 오른쪽 장`);
+  }
+});
+
+test("해는 책 뒤에서 반만 보이고, 두 장 사이에는 바탕색 골이 있다", () => {
+  for (const [path, size] of [...full, ...rounded]) {
+    const png = readPng(path);
+    const at = (x, y) => png.at(Math.floor((x / 1024) * size), Math.floor((y / 1024) * size)).slice(0, 3);
+    // 해의 아래쪽 절반이 있을 자리는 책이 가린다.
+    assert.deepEqual(at(452, 560), book, `${path}: 해를 가린 책`);
+    assert.deepEqual(at(512, 640), ground, `${path}: 두 장 사이의 골`);
   }
 });
 
@@ -145,7 +155,7 @@ test("주소창 아이콘(icon.svg)은 그라디언트 없이 같은 세 가지 
   const svg = read("src/app/icon.svg").toString();
   assert.doesNotMatch(svg, /gradient/i);
   const used = [...new Set(svg.match(/#[0-9a-f]{6}\b/gi).map((c) => c.toLowerCase()))].sort();
-  assert.deepEqual(used, [hex(ground), hex(book), hex(ribbon)].sort());
+  assert.deepEqual(used, [hex(ground), hex(book), hex(sun)].sort());
 });
 
 test("아이콘 파일은 모두 만드는 도구(make-icons)가 그린 그림 그대로다", () => {

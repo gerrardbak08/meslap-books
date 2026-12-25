@@ -1,5 +1,5 @@
-// 홈 화면 아이콘 "ㅁ 책과 책갈피"를 그려, 앱이 쓰는 아이콘 파일을 모두 만든다.
-// 파란 바탕에 흰 책(둥근 네모 테두리, 글자 ㅁ)과 노란 책갈피. 색은 src/app/globals.css의 밝은 화면 색을 그대로 가져온다.
+// 홈 화면 아이콘 "책을 열면 빛"을 그려, 앱이 쓰는 아이콘 파일을 모두 만든다.
+// 파란 바탕에 펼친 흰 책, 그 뒤로 반쯤 떠오른 노란 해. 색은 src/app/globals.css의 밝은 화면 색을 그대로 가져온다.
 // 모양이나 색을 바꿀 때는 이 파일(또는 globals.css)을 고친 뒤 다시 실행한다. 그림 파일을 직접 고치지 않는다.
 // 실행: npm run make-icons
 import { readFile, writeFile } from "node:fs/promises";
@@ -11,8 +11,16 @@ const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // 그림은 가로세로 1024칸 위에 그린다.
 const CANVAS = 1024;
-const BOOK = { center: 512, half: 250, corner: 100, stroke: 96 };
-const RIBBON = [[548, 214], [672, 214], [672, 586], [610, 528], [548, 586]];
+// 해: 책 뒤에 있어 위쪽 절반쯤만 보인다.
+const SUN = { x: 512, y: 461.5, radius: 200 };
+// 책: 펼친 두 장. 바깥쪽이 높고 가운데(책등)가 낮다. 오른쪽 장은 왼쪽 장을 뒤집은 것이다.
+const LEFT_PAGE = [[190, 403.5], [512, 507.5], [512, 747.5], [190, 643.5]];
+const PAGES = [LEFT_PAGE, LEFT_PAGE.map(([x, y]) => [CANVAS - x, y])];
+// 장의 가장자리를 이만큼 불려 꼭짓점을 둥글린다.
+const PAGE_EDGE = 15;
+// 두 장 사이의 골. 바탕색으로 칠한다. 맨 위는 조금 남겨 두 장이 이어져 보이게 한다.
+const GUTTER = { left: 501, top: 503.5, right: 523, bottom: 777.5 };
+// 해 꼭대기(261.5)부터 책 아래 끝(762.5)까지가 세로 한가운데에 온다.
 // 브라우저가 그대로 보여 주는 그림은 모서리를 미리 깎아 둔다. 아이폰과 안드로이드는 스스로 깎으므로 네모를 가득 채워 준다.
 const ROUNDING = 224;
 
@@ -53,20 +61,23 @@ export function iconColors(css) {
     if (!found) throw new Error(`globals.css의 밝은 화면에서 --${name} 색을 찾지 못했습니다.`);
     return fromOklch(Number(found[1]), Number(found[2]), Number(found[3]));
   };
-  return { ground: token("accent"), book: token("background"), ribbon: token("mark-yellow") };
+  return { ground: token("accent"), book: token("background"), sun: token("mark-yellow") };
 }
 
 const hex = (color) => "#" + color.map((value) => value.toString(16).padStart(2, "0")).join("");
 
 /** 주소창에 쓰는 그림(icon.svg). */
 export function iconSvg(colors) {
-  const { center, half, corner, stroke } = BOOK;
+  const book = hex(colors.book);
+  const page = (points) =>
+    `  <polygon points="${points.map((point) => point.join(",")).join(" ")}" fill="${book}" stroke="${book}" stroke-width="${PAGE_EDGE * 2}" stroke-linejoin="round"/>`;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CANVAS} ${CANVAS}" role="img" aria-label="메스랩북스">`,
     "  <!-- scripts/make-icons.mjs가 만든 파일. 직접 고치지 않는다. -->",
     `  <rect width="${CANVAS}" height="${CANVAS}" rx="${ROUNDING}" fill="${hex(colors.ground)}"/>`,
-    `  <rect x="${center - half}" y="${center - half}" width="${half * 2}" height="${half * 2}" rx="${corner}" fill="none" stroke="${hex(colors.book)}" stroke-width="${stroke}"/>`,
-    `  <polygon points="${RIBBON.map((point) => point.join(",")).join(" ")}" fill="${hex(colors.ribbon)}"/>`,
+    `  <circle cx="${SUN.x}" cy="${SUN.y}" r="${SUN.radius}" fill="${hex(colors.sun)}"/>`,
+    ...PAGES.map(page),
+    `  <rect x="${GUTTER.left}" y="${GUTTER.top}" width="${GUTTER.right - GUTTER.left}" height="${GUTTER.bottom - GUTTER.top}" fill="${hex(colors.ground)}"/>`,
     "</svg>",
     "",
   ].join("\n");
@@ -77,6 +88,13 @@ function boxDistance(x, y, center, half, corner) {
   const qx = Math.abs(x - center) - half + corner;
   const qy = Math.abs(y - center) - half + corner;
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - corner;
+}
+
+// 네모의 가장자리까지 거리. 안쪽이면 음수.
+function rectDistance(x, y, { left, top, right, bottom }) {
+  const qx = Math.max(left - x, x - right);
+  const qy = Math.max(top - y, y - bottom);
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0);
 }
 
 // 다각형의 가장자리까지 거리. 안쪽이면 음수.
@@ -103,12 +121,15 @@ export function drawIcon(size, colors, { rounded = false } = {}) {
     for (let column = 0; column < size; column += 1) {
       const x = (column + 0.5) * step;
       const y = (row + 0.5) * step;
-      const onBook = cover(Math.abs(boxDistance(x, y, BOOK.center, BOOK.half, BOOK.corner)) - BOOK.stroke / 2);
-      const onRibbon = cover(polygonDistance(x, y, RIBBON));
+      // 뒤에서부터 차례로 칠한다: 바탕, 해, 책, 두 장 사이의 골.
+      const onSun = cover(Math.hypot(x - SUN.x, y - SUN.y) - SUN.radius);
+      const onBook = cover(Math.min(...PAGES.map((page) => polygonDistance(x, y, page))) - PAGE_EDGE);
+      const onGutter = cover(rectDistance(x, y, GUTTER));
       const at = (row * size + column) * 4;
       for (let channel = 0; channel < 3; channel += 1) {
-        const withBook = colors.ground[channel] + (colors.book[channel] - colors.ground[channel]) * onBook;
-        pixels[at + channel] = Math.round(withBook + (colors.ribbon[channel] - withBook) * onRibbon);
+        const withSun = colors.ground[channel] + (colors.sun[channel] - colors.ground[channel]) * onSun;
+        const withBook = withSun + (colors.book[channel] - withSun) * onBook;
+        pixels[at + channel] = Math.round(withBook + (colors.ground[channel] - withBook) * onGutter);
       }
       pixels[at + 3] = rounded ? Math.round(cover(boxDistance(x, y, CANVAS / 2, CANVAS / 2, ROUNDING)) * 255) : 255;
     }
@@ -155,7 +176,7 @@ async function main() {
   for (const { path: file, size, rounded } of ICON_FILES) {
     await writeFile(path.join(webDir, file), toPng(drawIcon(size, colors, { rounded }), size, { alpha: rounded }));
   }
-  console.log(`아이콘 파일 ${ICON_FILES.length + 1}개를 만들었습니다. 바탕 ${hex(colors.ground)}, 책 ${hex(colors.book)}, 책갈피 ${hex(colors.ribbon)}`);
+  console.log(`아이콘 파일 ${ICON_FILES.length + 1}개를 만들었습니다. 바탕 ${hex(colors.ground)}, 책 ${hex(colors.book)}, 해 ${hex(colors.sun)}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
