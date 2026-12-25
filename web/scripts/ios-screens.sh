@@ -18,13 +18,15 @@ BEST='
       .sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }))[0] ??
     list.find((x) => x.name.startsWith("iPhone"));
   const newest = (a, b) => b.localeCompare(a, undefined, { numeric: true });
+  // 기기 하나만을 위한 iOS(예: iOS-27-2-iPhone19-4, 화면이 둘인 접는 아이폰)는 고르지 않는다.
+  const plain = (id) => /SimRuntime\.iOS-\d+(-\d+)*$/.test(id);
   const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
 '
 
 pick_device() {
   xcrun simctl list -j devices available | node -e "$BEST"'
     const runtime = Object.keys(input.devices)
-      .filter((id) => id.includes("SimRuntime.iOS-") && best(input.devices[id]))
+      .filter((id) => plain(id) && best(input.devices[id]))
       .sort(newest)[0];
     const pick = runtime && best(input.devices[runtime]);
     if (pick) console.log(`${pick.udid} ${pick.name} / ${runtime.split(".").pop()}`);
@@ -35,7 +37,7 @@ pick_device() {
 pick_runtime() {
   xcrun simctl list -j runtimes available | node -e "$BEST"'
     const ios = input.runtimes
-      .filter((r) => r.identifier.includes("SimRuntime.iOS-"))
+      .filter((r) => plain(r.identifier))
       .sort((a, b) => newest(a.identifier, b.identifier))[0];
     const type = ios && best(ios.supportedDeviceTypes ?? []);
     if (type) console.log(`${type.identifier} ${ios.identifier}`);
@@ -96,14 +98,16 @@ shot() {
 FIRST=$(node -e 'console.log(require(process.argv[1]).chapters[0].articles[0].id)' "$WEB/content/books/prayer.json")
 
 xcrun simctl ui "$UDID" appearance light
-WAIT=30 shot 01-shelf
+# 기기를 켠 직후에는 아이폰의 안내 알림이 화면 위를 가릴 때가 있다. 처음에 오래 기다리고,
+# 한 번만 나오는 화면(처음 읽을 때 펼쳐지는 메뉴)은 뒤쪽에서 찍는다.
+WAIT=75 shot 01-shelf
 shot 02-book /books/prayer
-shot 03-reader-first "/books/prayer/$FIRST"
-shot 04-reader "/books/prayer/$FIRST"
 WAIT=18 shot 05-search "/search?q=%EC%84%B1%EB%A0%B9%EC%B6%A9%EB%A7%8C"
 shot 06-records /records
 shot 07-settings /settings
 shot 08-missing /books/none
+shot 03-reader-first "/books/prayer/$FIRST"
+shot 04-reader "/books/prayer/$FIRST"
 xcrun simctl ui "$UDID" appearance dark
 shot 09-shelf-dark
 shot 10-reader-dark "/books/prayer/$FIRST"
