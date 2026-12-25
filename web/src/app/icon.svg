@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="메스랩북스">
+  <!-- scripts/make-icons.mjs가 만든 파일. 직접 고치지 않는다. -->
+  <clipPath id="above-book"><polygon points="0,0 1024,0 1024,351.13 512,516.5 0,351.13"/></clipPath>
+  <rect width="1024" height="1024" rx="224" fill="#181a1d"/>
+  <circle cx="512" cy="493.5" r="210" fill="#e2b960" clip-path="url(#above-book)"/>
+  <polygon points="190,431.5 512,535.5 512,735.5 190,631.5" fill="#ffffff" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/>
+  <polygon points="834,431.5 512,535.5 512,735.5 834,631.5" fill="#ffffff" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="505" y="529.5" width="14" height="251" fill="#181a1d"/>
+</svg>

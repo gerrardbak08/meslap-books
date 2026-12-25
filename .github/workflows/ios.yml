@@ -1,0 +1,143 @@
+name: 아이폰 앱 시험
+
+# 아이폰 앱을 만들어 가상 아이폰에서 실행하고 화면을 찍어 둔다.
+on:
+  push:
+    branches: [master, "claude/**"]
+    paths: ["web/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: 가상 아이폰에서 실행 (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    # 앱 틀(Capacitor 9)은 Xcode 27이 기준이다. Xcode 27은 애플 실리콘 맥(xcode-27)에만 있는데,
+    # GitHub에 그 맥이 모자라 배정되지 않는 때가 잦다. 화면 확인만이라도 할 수 있게, 따로 배정되는
+    # 인텔 맥(macos-26-intel, Xcode 26)에서도 함께 돌려 본다. 인텔 맥은 느려서 화면이 뜨기를 두 배로 기다린다(PACE).
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [xcode-27, macos-26-intel]
+    permissions:
+      contents: write # 찍은 화면을 공개되지 않는 초안 릴리스에 올린다
+    defaults:
+      run:
+        shell: bash
+        working-directory: web
+    steps: &ios_steps
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: 준비
+        run: |
+          mkdir -p "$RUNNER_TEMP/ios-out"
+          echo "OUT=$RUNNER_TEMP/ios-out" >> "$GITHUB_ENV"
+          npm ci 2>&1 | tee "$RUNNER_TEMP/ios-out/1-install.log.txt"
+
+      - name: 규칙 검사
+        run: npm test 2>&1 | tee "$OUT/2-test.log.txt"
+
+      - name: 앱에 넣을 화면 만들기
+        run: |
+          npm run build:app 2>&1 | tee "$OUT/3-screens.log.txt"
+          npx cap sync ios 2>&1 | tee -a "$OUT/3-screens.log.txt"
+
+      - name: 가상 아이폰에서 실행하고 화면 찍기
+        env:
+          PACE: ${{ contains(matrix.runner, 'intel') && '2' || '1' }}
+        run: bash scripts/ios-screens.sh "$OUT" 2>&1 | tee "$OUT/4-simulator.log.txt"
+
+      # 위에서는 가상 아이폰용으로만 만든다. 앱스토어에 올리는 것과 같은 모양(실제 아이폰용)으로도 만들어지는지,
+      # 올릴 때 걸릴 것이 없는지 미리 본다. 서명은 하지 않는다.
+      - name: 실제 아이폰용으로 만들어 보기
+        run: bash scripts/ios-device-build.sh "$OUT" 2>&1 | tee "$OUT/5-device.log.txt"
+
+      # 찍어 둔 화면 가운데 맨 위가 시계 밑으로 밀려 들어간 것이 있으면 실패로 알린다.
+      # 화면을 찍는 단계에서 바로 멈추지 않는 것은 위의 "실제 아이폰용으로 만들어 보기"도 함께 돌려 보려는 것이다.
+      - name: 화면이 밀리지 않았는지 보기
+        run: node scripts/ios-insets.mjs --check "$OUT/insets.txt" 2>&1 | tee "$OUT/6-insets.log.txt"
+
+      # 기록 파일을 내려받지 못하는 곳에서도 까닭을 볼 수 있게, 마지막 기록의 끝부분을 알림으로 남긴다.
+      - name: 실패한 까닭 남기기
+        if: failure()
+        run: |
+          cd "$OUT"
+          latest=$(ls -t [0-9]-*.log.txt | head -n 1)
+          message=$(tail -n 25 "$latest" | cut -c 1-300 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')
+          echo "::error title=$latest::$message"
+
+      # 초안 릴리스는 저장소 관리자에게만 보인다. 실행할 때마다 지우고 새로 만들어, 지난 실행의 화면이 섞이지 않게 한다.
+      - name: 결과 올리기
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ios-sim-${{ matrix.runner }}
+        run: |
+          cd "$OUT"
+          { echo "commit: $GITHUB_SHA"; echo "run: $GITHUB_RUN_ID"; echo "runner: ${{ matrix.runner }}"; date -u; } >> summary.txt
+          # 빈 파일은 올릴 수 없어 뺀다.
+          files=()
+          while IFS= read -r file; do files+=("$file"); done < <(find . -maxdepth 1 -type f -size +0 \( -name "*.png" -o -name "*.txt" \) | sort)
+          gh release delete "$TAG" -R "$GITHUB_REPOSITORY" --yes > /dev/null 2>&1 || true
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "가상 아이폰 시험 화면 (${{ matrix.runner }}, 자동 생성)" \
+            --notes "아이폰 앱 시험 실행이 찍은 화면과 기록입니다. 공개되지 않는 초안이며, 지워도 다음 실행 때 다시 만들어집니다." \
+            "${files[@]}"
+
+  # GitHub에 맥이 모자라면 실행은 15분쯤 기다리다가 시작도 못 하고 취소된다 (2026-12-25에는 12번 가운데 8번 그랬다).
+  # 앱이 잘못된 것이 아니므로, 그런 실행만 골라 아래에서 한 번 더 청한다.
+  # 돌다가 실패한 실행이나 새로 올린 것에 밀려 취소된 실행은 고르지 않는다 (고르는 규칙은 scripts/ios-unassigned.mjs).
+  # 같은 가지에 새로 올린 것이 있으면 아무것도 다시 청하지 않는다. 이 실행이 끝나야 새로 올린 것의 실행이 시작하기 때문이다.
+  unassigned:
+    name: 맥이 배정되지 않은 실행 찾기
+    needs: simulator
+    if: ${{ always() && needs.simulator.result != 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # 이번 실행 목록을 읽는다
+      checks: read # 실행이 취소된 까닭(알림 글)을 읽는다
+      contents: read
+    outputs:
+      runners: ${{ steps.find.outputs.runners }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 찾기
+        id: find
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node web/scripts/ios-unassigned.mjs
+
+  # 맥이 배정되지 않았던 실행을 한 번만 더 청한다. 하는 일은 위의 "가상 아이폰에서 실행"과 같다.
+  # 이름 뒤에는 GitHub이 맥 이름을 붙여 "가상 아이폰에서 실행, 두 번째 (xcode-27)"처럼 보여 준다.
+  simulator-again:
+    name: 가상 아이폰에서 실행, 두 번째
+    needs: unassigned
+    if: ${{ always() && needs.unassigned.result == 'success' && needs.unassigned.outputs.runners != '[]' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(needs.unassigned.outputs.runners) }}
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: web
+    steps: *ios_steps

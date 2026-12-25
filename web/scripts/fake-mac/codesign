@@ -1,0 +1,11 @@
+#!/bin/bash
+# 시험할 때 codesign 자리에 세우는 대역. 진짜처럼 서명 정보는 오류 출력 쪽으로 내놓는다.
+{ printf 'codesign'; printf ' %s' "$@"; echo; } >> "$FAKE/calls.txt"
+case " $* " in
+  *" -dvv "*)
+    cat "$FAKE/signature-${FAKE_SIGNATURE:-ok}.txt" >&2
+    ;;
+  *" --entitlements "*)
+    echo '<plist><dict><key>application-identifier</key><string>ABCDE12345.com.meslap.books</string><key>beta-reports-active</key><true/></dict></plist>'
+    ;;
+esac

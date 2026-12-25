@@ -1,0 +1,111 @@
+#!/bin/bash
+# 시험할 때 Xcode 자리에 세우는 대역 (scripts/ios-upload.test.mjs가 쓴다). 맥이 없는 곳에서 스크립트의 흐름을 본다.
+# 불린 말을 $FAKE/calls.txt에 적고, Xcode가 남길 파일과 글을 흉내 낸다.
+# 글에는 일부러 이름(Hong Gildong)과 팀 번호(ABCDE12345)를 넣는다. 그것이 밖으로 새지 않는지 시험이 본다.
+{ printf 'xcodebuild'; printf ' %s' "$@"; echo; } >> "$FAKE/calls.txt"
+
+# 주어진 이름 바로 뒤에 온 값을 내놓는다.
+after() {
+  local want=$1
+  shift
+  while [ $# -gt 1 ]; do
+    if [ "$1" = "$want" ]; then
+      echo "$2"
+      return
+    fi
+    shift
+  done
+}
+
+case " $* " in
+  *" -version "*)
+    echo "Xcode 26.6"
+    echo "Build version 17F113"
+    ;;
+  *" -help "*)
+    cat "$FAKE/help.txt"
+    ;;
+  *" archive "*)
+    if [ "${FAKE_ARCHIVE:-ok}" != ok ]; then
+      echo 'error: No Account for Team "ABCDE12345". Add a new account in Accounts settings.'
+      echo "** ARCHIVE FAILED **"
+      exit 65
+    fi
+    build=1
+    for setting in "$@"; do
+      case "$setting" in CURRENT_PROJECT_VERSION=*) build=${setting#*=} ;; esac
+    done
+    app="$(after -archivePath "$@")/Products/Applications/App.app"
+    mkdir -p "$app/public"
+    echo "<html></html>" > "$app/public/index.html"
+    echo "실행 파일" > "$app/App"
+    echo "아이콘 묶음" > "$app/Assets.car"
+    sed "s/@BUILD@/${FAKE_BUILD:-$build}/" "$FAKE/Info.json" > "$app/Info.plist"
+    cp "$FAKE/Privacy.json" "$app/PrivacyInfo.xcprivacy"
+    echo "CodeSign $app"
+    echo '    Signing Identity:     "-"'
+    echo "** ARCHIVE SUCCEEDED **"
+    ;;
+  *" -exportArchive "*)
+    options=$(after -exportOptionsPlist "$@")
+    key=$(after -authenticationKeyPath "$@")
+    out=$(after -exportPath "$@")
+    cp "$options" "$FAKE/used-options.plist"
+    if [ -n "$key" ]; then cp "$key" "$FAKE/used-key.p8"; fi
+    # 자세한 기록. 팀을 적는 꼴과 "Created bundle" 줄은 2026-12-26 진짜 Xcode 26.6이 남긴 것과 같다.
+    # 키가 없으면 Xcode는 계정을 찾지 못해 팀 이름을 모른다. 키가 있으면 이름이 줄마다 적힌다고 본다.
+    detail="$FAKE/made.xcdistributionlogs/IDEDistribution.standard.log"
+    mkdir -p "$FAKE/made.xcdistributionlogs"
+    if [ -n "$key" ]; then
+      team="teamID='ABCDE12345', teamName='Hong Gildong'"
+      # 이름이 다른 꼴로도 적히는지, 불린 말(키 번호와 키 파일의 자리)이 적히는지는 모른다. 적힌다고 보고 시험한다.
+      echo "Resolved team: Hong Gildong / ABCDE12345" > "$detail"
+      { printf 'Invocation: xcodebuild'; printf ' %s' "$@"; echo; } >> "$detail"
+    else
+      team="teamID='0000000000', teamName='(null)'"
+      : > "$detail"
+      echo "2026-12-26 03:04:05 +0000 [MT] Failed to find an account with App Store Connect access for team <IDEProvisioningBasicTeam: 0x600002ec3c20; $team>" >> "$detail"
+    fi
+    echo "2026-12-26 03:04:05 +0000 [MT] Running step: IDEDistributionTeamStep with <IDEDistributionContext: 0x7f86bd9a0310; team(resolved)=\"<IDEProvisioningBasicTeam: 0x600002ec3c20; $team>\">" >> "$detail"
+    echo "2026-12-26 03:04:05.678 xcodebuild[123:456] [MT] IDEDistribution: -[IDEDistributionLogging _createLoggingBundleAtPath:]: Created bundle at path \"$FAKE/made.xcdistributionlogs\"."
+    how=${FAKE_EXPORT:-ok}
+    # 키 없이는 서명을 받을 수 없다.
+    if [ "$how" = ok ] && [ -z "$key" ]; then how=unsigned; fi
+    case "$how" in
+      ok)
+        mkdir -p "$out"
+        echo "서명된 앱" > "$out/App.ipa"
+        cp "$FAKE/summary.plist" "$out/DistributionSummary.plist"
+        echo 'Signing Identity:     "Apple Distribution: Hong Gildong (ABCDE12345)"'
+        if grep -q "<string>upload</string>" "$options"; then echo "Uploaded App"; fi
+        echo "** EXPORT SUCCEEDED **"
+        ;;
+      unsigned)
+        echo "error: exportArchive No profiles for 'com.meslap.books' were found"
+        echo
+        echo "** EXPORT FAILED **"
+        exit 70
+        ;;
+      denied)
+        echo "error: exportArchive: Cloud signing permission error"
+        echo 'error: exportArchive: Team "Hong Gildong" does not have permission to create "iOS App Store" provisioning profiles.'
+        echo "** EXPORT FAILED **"
+        exit 70
+        ;;
+      badplist)
+        echo "error: exportArchive: exportOptionsPlist error for key 'method': expected one of {app-store-connect, release-testing} but found app-store"
+        echo "** EXPORT FAILED **"
+        exit 70
+        ;;
+      strange)
+        echo "error: exportArchive: The data couldn’t be read. (Hong Gildong, ABCDE12345)"
+        echo "** EXPORT FAILED **"
+        exit 70
+        ;;
+    esac
+    ;;
+  *)
+    echo "대역이 모르는 부름: $*" >&2
+    exit 64
+    ;;
+esac

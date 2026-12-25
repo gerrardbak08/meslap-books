@@ -1,0 +1,326 @@
+@import "tailwindcss";
+
+/* 모든 색과 크기는 여기에서만 정한다. 규칙은 DESIGN.md 참고. */
+:root,
+.light {
+  color-scheme: light;
+  --background: oklch(1 0 0);
+  --surface: oklch(0.972 0.002 250);
+  --foreground: oklch(0.215 0.007 260);
+  --muted-foreground: oklch(0.505 0.012 255);
+  --border: oklch(0.938 0.004 255);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --accent: oklch(0.505 0.19 260);
+  --mark-yellow: oklch(0.915 0.125 92);
+  --mark-green: oklch(0.905 0.1 150);
+  --mark-pink: oklch(0.885 0.075 5);
+  /* 홈 화면 아이콘의 해에만 쓰는 금색. 화면에는 쓰지 않으므로 종이, 어둡게 화면에는 두지 않는다. */
+  --icon-sun: oklch(0.805 0.118 85);
+}
+
+.paper {
+  color-scheme: light;
+  --background: oklch(0.955 0.024 85);
+  --surface: oklch(0.925 0.03 85);
+  --foreground: oklch(0.29 0.03 70);
+  --muted-foreground: oklch(0.46 0.035 75);
+  --border: oklch(0.875 0.035 85);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --accent: oklch(0.47 0.15 258);
+  --mark-yellow: oklch(0.875 0.125 88);
+  --mark-green: oklch(0.86 0.095 145);
+  --mark-pink: oklch(0.845 0.08 15);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.19 0.004 260);
+  --surface: oklch(0.245 0.006 260);
+  --foreground: oklch(0.9 0.004 260);
+  --muted-foreground: oklch(0.7 0.008 260);
+  --border: oklch(0.325 0.006 260);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --accent: oklch(0.76 0.115 255);
+  --mark-yellow: oklch(0.43 0.085 90);
+  --mark-green: oklch(0.42 0.075 155);
+  --mark-pink: oklch(0.42 0.09 5);
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-mark-yellow: var(--mark-yellow);
+  --color-mark-green: var(--mark-green);
+  --color-mark-pink: var(--mark-pink);
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --font-book: "Gowun Batang", "Pretendard Variable", serif;
+  --font-mono: "DM Mono", ui-monospace, monospace;
+  --container-app: 40rem;
+  --spacing-bar: 3.5rem;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 아이폰 앱에서는 메뉴나 제목을 길게 눌러도 글자가 골라지지 않는다. 책 본문과 입력 칸에서만 골라진다. */
+  html[data-app] body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  html[data-app] :is(input, textarea, .reader-content) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* 본문 끝의 "이전 글", "다음 글" 단추는 본문이 아니다. */
+  html[data-app] .reader-content nav {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+  }
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility top-safe {
+  top: env(safe-area-inset-top);
+}
+
+@utility h-safe {
+  height: env(safe-area-inset-top);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility mb-safe {
+  margin-bottom: env(safe-area-inset-bottom);
+}
+
+/* 흰 표지도 바탕과 구분되도록 가는 테두리와 얕은 그림자를 함께 쓴다. */
+.book-cover {
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.14),
+    0 2px 6px rgb(0 0 0 / 0.14);
+}
+
+.shelf-row {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+/* 쪽 이동 막대 */
+.page-slider {
+  appearance: none;
+  height: 2.75rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.page-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 / var(--filled) 100% no-repeat var(--border);
+}
+
+.page-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.page-slider::-moz-range-progress {
+  height: 4px;
+  background: var(--accent);
+}
+
+.page-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: calc((4px - 1.25rem) / 2);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.page-slider::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* 읽기 화면 본문 */
+.reader {
+  --gutter: 1.625rem;
+  container-type: size;
+  position: relative;
+  overflow-x: clip;
+}
+
+.reader[data-size="0"] { --reader-size: 1rem; }
+.reader[data-size="1"] { --reader-size: 1.125rem; }
+.reader[data-size="2"] { --reader-size: 1.25rem; }
+.reader[data-size="3"] { --reader-size: 1.4375rem; }
+.reader[data-size="4"] { --reader-size: 1.625rem; }
+
+.reader[data-mode="scroll"] {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.reader[data-mode="page"] {
+  overflow-y: clip;
+  touch-action: pinch-zoom;
+}
+
+.reader-content {
+  padding: 0.75rem var(--gutter);
+  font-size: var(--reader-size);
+  line-height: 1.85;
+}
+
+.reader[data-font="batang"] .reader-content {
+  font-family: var(--font-book);
+}
+
+.reader[data-mode="page"] .reader-content {
+  height: 100cqh;
+  column-width: calc(100cqw - var(--gutter) * 2);
+  column-gap: calc(var(--gutter) * 2);
+  column-fill: auto;
+  transition: transform 180ms ease-out;
+}
+
+.reader-content > * + * {
+  margin-top: 1em;
+}
+
+.reader-content :is(h1, h2, h3) {
+  break-after: avoid;
+  break-inside: avoid;
+  line-height: 1.4;
+}
+
+/* 글마다 첫 쪽은 책의 장 표제지처럼 위를 비운다. */
+.reader-content .opening {
+  padding-block: 6cqh 1rem;
+  break-inside: avoid;
+}
+
+.reader-content h1 {
+  margin-top: 0.5em;
+  font-size: 1.75em;
+  font-weight: 700;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.reader-content h2 {
+  margin-top: 2em;
+  font-size: 1.2em;
+  font-weight: 700;
+}
+
+.reader-content h3 {
+  margin-top: 1.6em;
+  font-size: 1.05em;
+  font-weight: 700;
+}
+
+.reader-content :is(p, li) {
+  orphans: 2;
+  widows: 2;
+}
+
+/* 전자책처럼 글자 단위로 줄을 바꿔 양쪽 끝을 고르게 맞춘다. */
+.reader-content :is(p, li, blockquote) {
+  text-align: justify;
+  word-break: normal;
+}
+
+.reader-content mark {
+  color: inherit;
+  cursor: pointer;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.reader-content > footer {
+  break-inside: avoid;
+}
+
+/* 메모 표시는 자리를 차지하지 않아 메모를 남겨도 쪽이 밀리지 않는다. */
+.reader-content .note-sign {
+  position: relative;
+  width: 1em;
+  margin-inline: 0.25em -1.25em;
+  color: var(--accent);
+  vertical-align: -0.1em;
+}
+
+/* 작은 표시도 손가락으로 누를 수 있게 누르는 자리만 넓힌다. */
+.reader-content .note-sign::after {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 2.75rem;
+  height: 2.75rem;
+  translate: -50% -50%;
+  content: "";
+}
+
+.reader-content ul {
+  list-style: disc;
+  padding-left: 1.25em;
+}
+
+.reader-content .scripture {
+  padding: 1em;
+  border-radius: 0.5rem;
+  background: var(--surface);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.reader-content .pull-quote {
+  color: var(--accent);
+  font-size: 1.1em;
+  font-weight: 700;
+}
