@@ -76,6 +76,8 @@ if ! (cd "$WEB/ios/App" && xcodebuild -project App.xcodeproj -scheme App -config
   exit 1
 fi
 APP="$OUT/build/Build/Products/Debug-iphonesimulator/App.app"
+# 앱스토어에 올릴 때 Apple이 읽는 개인정보 표시 파일이 앱 안에 들어갔는지 본다.
+plutil -lint "$APP/PrivacyInfo.xcprivacy"
 
 # 3. 기기를 켜고 앱을 깐다. 맨 위 시계와 배터리는 늘 같은 모습으로 맞춘다.
 xcrun simctl boot "$UDID" 2> /dev/null || true
@@ -114,6 +116,25 @@ shot 03-reader-first "/books/prayer/$FIRST"
 shot 04-reader "/books/prayer/$FIRST"
 # 기기 설정과 앱에서 고른 화면 색이 다를 때도 맨 위 시계 글자가 바탕과 구별되어야 한다.
 THEME=dark shot 12-dark-on-light-phone "/books/prayer/$FIRST"
+
+# 기록 보관 확인. 지금 기기는 밝은 모양이고, 앱에서는 어두운 색을 골라 두었다.
+# 아이폰이 저장 공간을 정리한 것처럼 화면 쪽 저장소를 지우고 다시 연다.
+# 아이폰 보관함에서 되살리면 어두운 화면이, 되살리지 못하면 기기 모양을 따라 밝은 화면이 찍힌다.
+xcrun simctl terminate "$UDID" "$BUNDLE_ID"
+sleep 3
+DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data)
+{
+  echo "아이폰 보관함에 적힌 기록:"
+  plutil -p "$DATA/Library/Preferences/$BUNDLE_ID.plist" | grep "CapacitorStorage" | cut -c 1-200
+  echo "지운 화면 쪽 저장소:"
+  find "$DATA/Library/WebKit" -iname "*localstorage*" | sed "s|^$DATA/||"
+} > "$OUT/keep.txt" 2>&1 || true
+if [ -n "$DATA" ] && [ -d "$DATA/Library/WebKit" ]; then
+  rm -rf "$DATA/Library/WebKit"
+else
+  echo "화면 쪽 저장소 폴더가 없어 지우지 못했습니다. 16번 화면은 보관 확인이 되지 못합니다." | tee -a "$OUT/keep.txt"
+fi
+shot 16-kept-after-wipe
 xcrun simctl ui "$UDID" appearance dark
 THEME=paper shot 13-paper-on-dark-phone "/books/prayer/$FIRST"
 THEME=system shot 09-shelf-dark

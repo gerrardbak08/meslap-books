@@ -3,10 +3,22 @@
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
+const keys: string[] = [];
+/** 저장소들이 쓰는 열쇠. 아이폰 앱은 이 기록들을 아이폰 보관함에도 적어 둔다. */
+export const STORE_KEYS: readonly string[] = keys;
+
+const savers = new Set<(key: string) => void>();
+/** 기록이 저장될 때마다 그 열쇠를 알린다. 돌려받은 함수를 부르면 그만 알린다. */
+export function onSave(saver: (key: string) => void) {
+  savers.add(saver);
+  return () => void savers.delete(saver);
+}
+
 /** 이 기기의 localStorage에 저장하고, 바뀌면 화면을 다시 그리는 작은 저장소. */
 function createStore<T>(key: string, schema: z.ZodType<T>, initial: T) {
   const listeners = new Set<() => void>();
   let value: T | undefined;
+  keys.push(key);
 
   const load = (): T => {
     try {
@@ -19,18 +31,18 @@ function createStore<T>(key: string, schema: z.ZodType<T>, initial: T) {
   const get = () => (value ??= load());
   const notify = () => listeners.forEach((listener) => listener());
 
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== key && event.key !== null) return;
-    value = undefined;
-    notify();
-  };
+  // 다른 창이나 앱 틀이 저장소를 바꾸면 다시 읽는다. 화면이 보고 있지 않을 때도 듣는다.
+  // 그러지 않으면 옛 값을 기억한 채로 고쳐서, 밖에서 바뀐 기록을 덮어쓴다.
+  if (typeof window !== "undefined") {
+    window.addEventListener("storage", (event) => {
+      if (event.key !== key && event.key !== null) return;
+      value = undefined;
+      notify();
+    });
+  }
   const subscribe = (listener: () => void) => {
-    if (listeners.size === 0) window.addEventListener("storage", onStorage);
     listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-      if (listeners.size === 0) window.removeEventListener("storage", onStorage);
-    };
+    return () => void listeners.delete(listener);
   };
 
   return {
@@ -41,6 +53,7 @@ function createStore<T>(key: string, schema: z.ZodType<T>, initial: T) {
       value = next;
       try {
         localStorage.setItem(key, JSON.stringify(next));
+        savers.forEach((saver) => saver(key));
       } catch {
         // 저장 공간이 막혀 있어도(비공개 모드 등) 읽기는 계속된다.
       }

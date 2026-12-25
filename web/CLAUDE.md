@@ -25,7 +25,7 @@ CLAUDE.md / DESIGN.md를 따라라. 토큰이나 컴포넌트에 없는 요소�
 - `src/lib/search.ts`: 본문 검색. 웹은 서버(`src/app/api/search`)가, 앱은 기기(`src/lib/find.ts`)가 찾는다.
 - `src/lib/offline.ts`, `public/sw.js`: 인터넷 없이 읽기. 배포본마다 캐시를 따로 쓴다. 배포용 빌드에서만 켜진다.
 - `public/covers/{slug}.webp`: 표지(480×720). 책을 추가하면 표지도 넣는다.
-- `src/lib/policy.ts`: 약관·정책 화면의 글(앱과 웹이 다르다). 로그인, 동기화, 결제처럼 받는 정보가 달라지는 기능을 넣을 때는 이 글부터 고친다.
+- `src/lib/policy.ts`: 약관·정책 화면의 글(앱과 웹이 다르다). 로그인, 동기화, 결제처럼 받는 정보가 달라지는 기능을 넣을 때는 이 글과 `ios/App/App/PrivacyInfo.xcprivacy`(Apple이 읽는 개인정보 표시)부터 고친다.
 - 글의 `id`는 기존 앱과 같다. 기존 기록을 옮길 때 쓰므로 바꾸지 않는다.
 
 ## 아이폰 앱
@@ -35,6 +35,7 @@ CLAUDE.md / DESIGN.md를 따라라. 토큰이나 컴포넌트에 없는 요소�
 - `NEXT_PUBLIC_TARGET=app`이면 앱용이다. 코드에서는 `src/lib/target.ts`의 `IN_APP`으로 가른다.
 - 파일 이름으로 한쪽에만 넣는다. `route.web.ts`는 웹에만, `route.app.ts`는 앱에만 들어간다.
 - `ios/`: 아이폰 앱 틀(Capacitor). 앱 이름, 아이콘, 시작 화면, 주소에 맞는 화면 파일을 고르는 규칙(`ios/App/App/CapacitorView.swift`)이 있다. 이 규칙은 `scripts/app-routes.mjs`와 같아야 한다.
+- 아이폰은 저장 공간이 모자라면 화면 쪽 저장소(localStorage)를 비울 수 있다. 그래서 앱에서는 `storage.ts`의 모든 기록과 화면 색을 아이폰 보관함에도 적고, 사라지면 되살린다(`src/lib/keep.ts`, `src/components/keep-records.tsx`). 기록은 `storage.ts`의 저장소로만 저장한다. localStorage에 직접 적으면 보관되지 않는다.
 - 맥이 없어도 `.github/workflows/ios.yml`이 가상 아이폰에서 앱을 만들어 실행하고 화면을 찍는다(`scripts/ios-screens.sh`).
 - 앱 식별자(`capacitor.config.ts`의 `appId`)는 앱스토어에 처음 올린 뒤에는 바꿀 수 없다. 올리기 전에 꼭 확인받는다.
 

@@ -15,6 +15,11 @@ test("앱의 개인정보 안내는 기록이 아이폰에만 있고 앱을 지�
   assert.doesNotMatch(privacy, /서버|브라우저/);
 });
 
+test("앱의 개인정보 안내는 아이폰 백업에 기록이 함께 들어갈 수 있다고 알린다", () => {
+  assert.match(textOf(policyFor(true)[0]), /백업/);
+  assert.doesNotMatch(textOf(policyFor(false)[0]), /백업/);
+});
+
 test("웹의 개인정보 안내는 검색어와 접속 기록이 서버에 전달된다고 알린다", () => {
   const privacy = textOf(policyFor(false)[0]);
   assert.match(privacy, /검색어/);

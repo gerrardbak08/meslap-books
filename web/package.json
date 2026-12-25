@@ -15,6 +15,7 @@
   "dependencies": {
     "@capacitor/core": "^9.2.1",
     "@capacitor/ios": "^9.2.1",
+    "@capacitor/preferences": "^9.0.3",
     "@fontsource/dm-mono": "^5.3.1",
     "@fontsource/gowun-batang": "^5.3.1",
     "class-variance-authority": "^0.7.1",

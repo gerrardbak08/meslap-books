@@ -6,6 +6,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
+import { KeepRecords } from "@/components/keep-records";
 import { OfflineSetup } from "@/components/offline-setup";
 import { StatusShade } from "@/components/status-shade";
 import { SystemLook } from "@/components/system-look";
@@ -26,7 +27,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ThemeProvider attribute="class" themes={["light", "paper", "dark"]} defaultTheme="system" enableColorScheme={false}>
           <StatusShade />
           {children}
-          {IN_APP ? <SystemLook /> : <OfflineSetup />}
+          {IN_APP ? (
+            <>
+              <SystemLook />
+              <KeepRecords />
+            </>
+          ) : (
+            <OfflineSetup />
+          )}
         </ThemeProvider>
       </body>
     </html>
