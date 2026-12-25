@@ -86,7 +86,7 @@ export function Reader({ slug, bookTitle, id, title, chapterTitle, prevId, nextI
     (value: number, atEnd: boolean) => {
       progress.current = value;
       setPercent(Math.round(value * 100));
-      const place = { slug, id, bookTitle, title, progress: value };
+      const place = { slug, id, bookTitle, title, progress: value, at: Date.now() };
       readingStore.update((current) => ({
         ...current,
         last: place,

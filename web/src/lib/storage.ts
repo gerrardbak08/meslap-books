@@ -69,7 +69,10 @@ const positionSchema = z.object({
   bookTitle: z.string(),
   title: z.string(),
   progress: z.number().min(0).max(1),
+  /** 마지막으로 읽은 시각. 여러 기기 가운데 최근 것을 고를 때 쓴다. */
+  at: z.number().default(0),
 });
+export type Place = z.infer<typeof positionSchema>;
 
 const readingSchema = z.object({
   last: positionSchema.nullable(),
