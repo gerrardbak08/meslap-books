@@ -2,16 +2,15 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArticleBody } from "@/components/article-body";
 import { Reader } from "@/components/reader";
-import { getBook, getCatalog } from "@/lib/books";
+import { getBook, getBooks } from "@/lib/books";
 
 type Props = { params: Promise<{ slug: string; id: string }> };
 
 export const dynamicParams = false;
 
 export async function generateStaticParams() {
-  const books = await Promise.all((await getCatalog()).map(({ slug }) => getBook(slug)));
-  return books.flatMap((book) =>
-    book ? book.chapters.flatMap((c) => c.articles.map(({ id }) => ({ slug: book.slug, id }))) : [],
+  return (await getBooks()).flatMap((book) =>
+    book.chapters.flatMap((chapter) => chapter.articles.map(({ id }) => ({ slug: book.slug, id }))),
   );
 }
 

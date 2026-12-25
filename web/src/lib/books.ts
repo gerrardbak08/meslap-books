@@ -54,3 +54,8 @@ export const getBook = cache(async (slug: string) => {
   const { chapters } = bookSchema.parse(await readContent(`books/${slug}.json`));
   return { ...meta, chapters };
 });
+
+export const getBooks = cache(async () => {
+  const books = await Promise.all((await getCatalog()).map(({ slug }) => getBook(slug)));
+  return books.filter((book) => book !== null);
+});

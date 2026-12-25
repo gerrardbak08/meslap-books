@@ -6,6 +6,7 @@ import { BookCover } from "@/components/book-cover";
 import { BookProgress, StartReading } from "@/components/book-progress";
 import { ChapterList } from "@/components/chapter-list";
 import { SaveBook } from "@/components/save-book";
+import { StatusShade } from "@/components/status-shade";
 import { buttonVariants } from "@/components/ui/button";
 import { getBook, getCatalog } from "@/lib/books";
 
@@ -29,6 +30,7 @@ export default async function BookPage({ params }: Props) {
 
   return (
     <>
+      <StatusShade surface />
       <main className="mx-auto max-w-app pb-28">
         <div className="bg-surface pt-safe">
           <div className="flex h-bar items-center justify-between px-2">

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { splitByMarks } from "../src/lib/marks.ts";
-import { buildIndex, originalOffset, search } from "../src/lib/search.ts";
+import { buildIndex, buildSource, originalOffset, search, toIndex } from "../src/lib/search.ts";
 
 const article = (id, title, ...texts) => ({ id, title, blocks: texts.map((c) => ({ t: "p", c })) });
-const index = buildIndex([
+const books = [
   {
     slug: "a",
     title: "책",
@@ -18,7 +18,8 @@ const index = buildIndex([
       },
     ],
   },
-]);
+];
+const index = buildIndex(books);
 
 test("띄어쓰기가 달라도 찾고, 제목에 있는 글을 먼저 보여 준다", () => {
   for (const query of ["성령충만", "성령 충만", " 성 령충만 "]) {
@@ -48,6 +49,17 @@ test("빈 검색어와 개수 제한", () => {
 
 test("정규식 기호를 글자 그대로 찾는다", () => {
   assert.equal(search(index, ".*", 10).total, 0);
+});
+
+test("기기로 보내는 검색 자료에는 원문만 담는다", () => {
+  assert.deepEqual(buildSource(books)[2], {
+    slug: "a", id: "3", bookTitle: "책", title: "목록", units: [["0.0", "첫째"], ["0.1", "둘째 은혜와 Grace"]],
+  });
+});
+
+test("기기가 받은 자료로 만든 색인은 책으로 바로 만든 색인과 같다", () => {
+  const received = JSON.parse(JSON.stringify(buildSource(books)));
+  assert.deepEqual(toIndex(received), index);
 });
 
 test("공백을 뺀 위치를 원문 위치로 되돌린다", () => {

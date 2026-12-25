@@ -6,13 +6,14 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BookCover } from "@/components/book-cover";
 import { Button } from "@/components/ui/button";
-import type { SearchResult } from "@/lib/search";
+import { find, prepareFind, type Found } from "@/lib/find";
+import { MAX_QUERY } from "@/lib/search";
 import { articleHref } from "@/lib/storage";
+import { IN_APP } from "@/lib/target";
 
 const EXAMPLES = ["믿음", "은혜", "성령 충만", "회개", "하나님의 뜻"];
 const TYPING_PAUSE = 250;
 
-type Found = { total: number; results: SearchResult[] };
 type State = { status: "loading" } | { status: "error" } | ({ status: "done" } & Found);
 
 function Results({ state, query, onRetry }: { state: State; query: string; onRetry: () => void }) {
@@ -36,7 +37,9 @@ function Results({ state, query, onRetry }: { state: State; query: string; onRet
     return (
       <div role="alert" className="px-5 pt-6">
         <p className="font-bold">검색 결과를 불러오지 못했습니다</p>
-        <p className="mt-1 text-sm text-muted-foreground">인터넷 연결을 확인하고 다시 찾아 보세요.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {IN_APP ? "잠시 뒤에 다시 찾아 보세요." : "인터넷 연결을 확인하고 다시 찾아 보세요."}
+        </p>
         <Button className="mt-4" onClick={onRetry}>
           다시 찾기
         </Button>
@@ -91,19 +94,22 @@ export function SearchView() {
   const inputRef = useRef<HTMLInputElement>(null);
   const query = text.trim();
 
+  useEffect(prepareFind, []);
+
   // 글을 보고 돌아왔을 때 찾던 말이 남아 있도록 주소에도 적는다.
   useEffect(() => {
     window.history.replaceState(null, "", query ? `/search?q=${encodeURIComponent(query)}` : "/search");
     if (!query) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
+      let next: State;
       try {
-        const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
-        if (!response.ok) throw new Error(`search ${response.status}`);
-        setState({ status: "done", ...((await response.json()) as Found) });
+        next = { status: "done", ...(await find(query, controller.signal)) };
       } catch {
-        if (!controller.signal.aborted) setState({ status: "error" });
+        next = { status: "error" };
       }
+      // 그사이 찾는 말이 바뀌었으면 늦게 온 결과는 버린다.
+      if (!controller.signal.aborted) setState(next);
     }, TYPING_PAUSE);
     return () => {
       controller.abort();
@@ -124,7 +130,7 @@ export function SearchView() {
           event.preventDefault();
           inputRef.current?.blur();
         }}
-        className="sticky top-0 z-10 bg-background px-5 py-2"
+        className="sticky top-safe z-10 bg-background px-5 py-2"
       >
         <div className="flex h-12 items-center rounded-lg bg-surface pl-3.5 has-focus-visible:outline-2 has-focus-visible:outline-accent">
           <Search aria-hidden className="size-5 shrink-0 text-muted-foreground" />
@@ -134,7 +140,7 @@ export function SearchView() {
             enterKeyHint="search"
             aria-label="찾을 말"
             placeholder="13권 전체에서 찾기"
-            maxLength={100}
+            maxLength={MAX_QUERY}
             value={text}
             onChange={(event) => change(event.currentTarget.value)}
             className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-base outline-none placeholder:text-muted-foreground"

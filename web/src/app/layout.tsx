@@ -7,6 +7,9 @@ import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
 import { OfflineSetup } from "@/components/offline-setup";
+import { StatusShade } from "@/components/status-shade";
+import { SystemLook } from "@/components/system-look";
+import { IN_APP } from "@/lib/target";
 
 export const metadata: Metadata = {
   title: { default: "메스랩북스", template: "%s | 메스랩북스" },
@@ -21,8 +24,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="ko" suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class" themes={["light", "paper", "dark"]} defaultTheme="system" enableColorScheme={false}>
+          <StatusShade />
           {children}
-          <OfflineSetup />
+          {IN_APP ? <SystemLook /> : <OfflineSetup />}
         </ThemeProvider>
       </body>
     </html>

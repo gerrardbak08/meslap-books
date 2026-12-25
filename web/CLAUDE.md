@@ -11,7 +11,10 @@ CLAUDE.md / DESIGN.md를 따라라. 토큰이나 컴포넌트에 없는 요소�
 |---|---|
 | 개발 서버 | `npm run dev` |
 | 검사 | `npm run typecheck`, `npm run lint`, `npm test` |
-| 배포용 빌드 | `npm run build` |
+| 배포용 빌드 (웹) | `npm run build` |
+| 아이폰 앱에 넣을 화면 만들기 | `npm run build:app` (결과는 `out/`) |
+| 앱 화면을 서버 없이 미리 보기 | `node scripts/serve-app.mjs 3111` |
+| 화면을 아이폰 앱 틀에 넣기 | `npx cap sync ios` (Node 24 이상) |
 | 기존 앱에서 책 다시 가져오기 | `npm run import-books` |
 
 ## 구조
@@ -19,15 +22,25 @@ CLAUDE.md / DESIGN.md를 따라라. 토큰이나 컴포넌트에 없는 요소�
 - `content/`: 책 내용. 직접 고치지 말고 `../books/`를 고친 뒤 `import-books`를 실행한다. `npm test`가 원본과 글자 단위로 대조한다.
 - `src/lib/books.ts`: 책 읽기(서버 전용). `src/lib/storage.ts`: 읽은 위치, 형광펜·메모·책갈피, 설정(기기에 저장).
 - `src/components/reader.tsx`: 쪽 나누기와 넘기기, 형광펜·책갈피. `src/lib/text-position.ts`: 글 속 위치(`문단:글자`) 계산.
-- `src/lib/search.ts`, `src/app/api/search`: 본문 검색.
+- `src/lib/search.ts`: 본문 검색. 웹은 서버(`src/app/api/search`)가, 앱은 기기(`src/lib/find.ts`)가 찾는다.
 - `src/lib/offline.ts`, `public/sw.js`: 인터넷 없이 읽기. 배포본마다 캐시를 따로 쓴다. 배포용 빌드에서만 켜진다.
 - `public/covers/{slug}.webp`: 표지(480×720). 책을 추가하면 표지도 넣는다.
 - 글의 `id`는 기존 앱과 같다. 기존 기록을 옮길 때 쓰므로 바꾸지 않는다.
+
+## 아이폰 앱
+
+같은 화면을 두 가지로 만든다. 웹은 서버가 있고, 아이폰 앱은 책 13권을 모두 담아 서버 없이 열린다.
+
+- `NEXT_PUBLIC_TARGET=app`이면 앱용이다. 코드에서는 `src/lib/target.ts`의 `IN_APP`으로 가른다.
+- 파일 이름으로 한쪽에만 넣는다. `route.web.ts`는 웹에만, `route.app.ts`는 앱에만 들어간다.
+- `ios/`: 아이폰 앱 틀(Capacitor). 앱 이름, 아이콘, 시작 화면, 주소에 맞는 화면 파일을 고르는 규칙(`ios/App/App/CapacitorView.swift`)이 있다. 이 규칙은 `scripts/app-routes.mjs`와 같아야 한다.
+- 맥이 없어도 `.github/workflows/ios.yml`이 가상 아이폰에서 앱을 만들어 실행하고 화면을 찍는다(`scripts/ios-screens.sh`).
+- 앱 식별자(`capacitor.config.ts`의 `appId`)는 앱스토어에 처음 올린 뒤에는 바꿀 수 없다. 올리기 전에 꼭 확인받는다.
 
 ## 단계
 
 - P0 (완료): 서재, 목차, 읽기, 이어 읽기, 읽기 설정
 - P1 (완료): 본문 검색, 형광펜·메모·책갈피와 "내 기록" 화면
-- P2 (진행 중): 오프라인 읽기(완료), 로그인과 기기 간 동기화(Supabase), 소개·약관, 챌린지, 최근 묵상, 기존 앱에서 전환
+- P2 (진행 중): 오프라인 읽기(완료), 아이폰 앱(진행 중), 로그인과 기기 간 동기화(Supabase), 소개·약관, 챌린지, 최근 묵상, 기존 앱에서 전환
 
 한 번에 한 단계만 작업한다.

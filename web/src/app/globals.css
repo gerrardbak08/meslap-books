@@ -97,6 +97,14 @@
   padding-top: env(safe-area-inset-top);
 }
 
+@utility top-safe {
+  top: env(safe-area-inset-top);
+}
+
+@utility h-safe {
+  height: env(safe-area-inset-top);
+}
+
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }

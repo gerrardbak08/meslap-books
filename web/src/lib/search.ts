@@ -13,10 +13,14 @@ export type SearchResult = {
   matches: number;
 };
 
+type Article = Omit<SearchResult, "hit" | "matches">;
 type Unit = { unit: string; text: string; squashed: string };
-type Entry = Omit<SearchResult, "hit" | "matches"> & { squashedTitle: string; units: Unit[] };
+type Entry = Article & { squashedTitle: string; units: Unit[] };
 export type SearchIndex = Entry[];
+export type SearchSource = (Article & { units: [unit: string, text: string][] })[];
 
+export const SEARCH_LIMIT = 50;
+export const MAX_QUERY = 100;
 const SNIPPET_BEFORE = 24;
 const SNIPPET_AFTER = 60;
 
@@ -41,7 +45,8 @@ export function blockUnits(block: Block, index: number): { unit: string; text: s
   return [{ unit: `${index}`, text: block.c }];
 }
 
-export function buildIndex(books: SearchableBook[]): SearchIndex {
+/** 기기에서 찾을 때 보내는 자료. 원문만 담아 작게 보내고, 받은 쪽에서 색인으로 만든다. */
+export function buildSource(books: SearchableBook[]): SearchSource {
   return books.flatMap((book) =>
     book.chapters.flatMap((chapter) =>
       chapter.articles.map((article) => ({
@@ -49,14 +54,21 @@ export function buildIndex(books: SearchableBook[]): SearchIndex {
         id: article.id,
         bookTitle: book.title,
         title: article.title,
-        squashedTitle: squash(article.title),
-        units: article.blocks
-          .flatMap(blockUnits)
-          .map(({ unit, text }) => ({ unit, text, squashed: squash(text) })),
+        units: article.blocks.flatMap(blockUnits).map(({ unit, text }): [string, string] => [unit, text]),
       })),
     ),
   );
 }
+
+export function toIndex(source: SearchSource): SearchIndex {
+  return source.map(({ units, ...article }) => ({
+    ...article,
+    squashedTitle: squash(article.title),
+    units: units.map(([unit, text]) => ({ unit, text, squashed: squash(text) })),
+  }));
+}
+
+export const buildIndex = (books: SearchableBook[]) => toIndex(buildSource(books));
 
 function countIn(text: string, needle: string) {
   return text.split(needle).length - 1;

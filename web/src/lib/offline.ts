@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { savedBooksStore } from "@/lib/storage";
+import { IN_APP } from "@/lib/target";
 
 const BUILD = process.env.NEXT_PUBLIC_BUILD;
 const PREFIX = "meslap-web-";
@@ -11,7 +12,9 @@ const AT_ONCE = 6;
 /** 본문과 화면에 쓰는 글꼴 */
 const FONTS = ['400 1em "Gowun Batang"', '700 1em "Gowun Batang"', '1em "Pretendard Variable"', '1em "DM Mono"'];
 
-export const canSaveOffline = () => process.env.NODE_ENV === "production" && "serviceWorker" in navigator && "caches" in window;
+/** 앱에는 모든 책이 들어 있어서 따로 저장할 것이 없다. */
+export const canSaveOffline = () =>
+  !IN_APP && process.env.NODE_ENV === "production" && "serviceWorker" in navigator && "caches" in window;
 
 async function inTurns<T>(items: T[], work: (item: T) => Promise<void>) {
   const queue = [...items];

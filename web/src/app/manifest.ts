@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
 
+// 앱에 넣을 화면으로 내보낼 때도 파일로 만들어지게 한다.
+export const dynamic = "force-static";
+
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "메스랩북스",

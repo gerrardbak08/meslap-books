@@ -88,7 +88,7 @@ export function RecordsView() {
 
   return (
     <>
-      <div role="group" aria-label="기록 종류" className="sticky top-0 z-10 flex border-b bg-background px-3">
+      <div role="group" aria-label="기록 종류" className="sticky top-safe z-10 flex border-b bg-background px-3">
         {FILTERS.map(({ value, label }) => {
           const count = value === "all" ? entries.length : entries.filter(({ kind }) => kind === value).length;
           return (
