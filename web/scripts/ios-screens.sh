@@ -85,10 +85,12 @@ xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifi
 xcrun simctl install "$UDID" "$APP"
 
 # 이름과 주소를 받아, 그 화면에서 앱을 열고 찍는다. 주소가 없으면 첫 화면이다.
+# THEME을 주면 앱에서 그 화면 색(light, paper, dark, system)을 고른 것으로 연다. 고른 색은 다음에 열 때도 남는다.
 shot() {
   local name=$1 path=${2:-}
   local args=(-AppleLanguages "(ko)" -AppleLocale ko_KR)
   if [ -n "$path" ]; then args+=(-StartPath "$path"); fi
+  if [ -n "${THEME:-}" ]; then args+=(-StartTheme "$THEME"); fi
   xcrun simctl launch --terminate-running-process --stdout="$OUT/app-$name.log.txt" --stderr="$OUT/app-$name.err.txt" \
     "$UDID" "$BUNDLE_ID" "${args[@]}" > /dev/null
   sleep "${WAIT:-12}"
@@ -108,8 +110,11 @@ shot 07-settings /settings
 shot 08-missing /books/none
 shot 03-reader-first "/books/prayer/$FIRST"
 shot 04-reader "/books/prayer/$FIRST"
+# 기기 설정과 앱에서 고른 화면 색이 다를 때도 맨 위 시계 글자가 바탕과 구별되어야 한다.
+THEME=dark shot 12-dark-on-light-phone "/books/prayer/$FIRST"
 xcrun simctl ui "$UDID" appearance dark
-shot 09-shelf-dark
+THEME=paper shot 13-paper-on-dark-phone "/books/prayer/$FIRST"
+THEME=system shot 09-shelf-dark
 shot 10-reader-dark "/books/prayer/$FIRST"
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
 sleep 3

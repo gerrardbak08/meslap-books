@@ -61,16 +61,28 @@ class MainViewController: CAPBridgeViewController {
     }
 
     #if DEBUG
-    private var openedStartPath = false
+    private var usedStartOptions = false
 
-    /// 시험할 때 원하는 화면에서 열어 본다. 실행 인자: -StartPath "/books/prayer"
+    /// 시험할 때 원하는 화면과 화면 색으로 열어 본다.
+    /// 실행 인자: -StartPath "/books/prayer" -StartTheme dark (light, paper, dark, system)
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        guard !openedStartPath,
-              let path = UserDefaults.standard.string(forKey: "StartPath"),
+        let options = UserDefaults.standard
+        let path = options.string(forKey: "StartPath")
+        let theme = options.string(forKey: "StartTheme")
+        guard !usedStartOptions, path != nil || theme != nil,
               let base = bridge?.config.serverURL,
-              let url = URL(string: path, relativeTo: base) else { return }
-        openedStartPath = true
+              let url = URL(string: path ?? "/", relativeTo: base) else { return }
+        usedStartOptions = true
+        // 화면 색은 화면 쪽(next-themes)이 localStorage의 "theme"에서 읽는다. 화면이 그려지기 전에 넣어 둔다.
+        if let theme, ["light", "paper", "dark", "system"].contains(theme) {
+            let script = WKUserScript(
+                source: "localStorage.setItem('theme', '\(theme)')",
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            )
+            webView?.configuration.userContentController.addUserScript(script)
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             _ = self?.webView?.load(URLRequest(url: url))
         }
