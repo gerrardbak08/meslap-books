@@ -1,0 +1,22 @@
+#!/bin/bash
+# 시험할 때 plutil 자리에 세우는 대역. 대역 Xcode가 만든 앱의 정보는 처음부터 JSON이라 그대로 내놓는다.
+{ printf 'plutil'; printf ' %s' "$@"; echo; } >> "$FAKE/calls.txt"
+case "$1" in
+  -lint)
+    if [ "${FAKE_LINT:-ok}" != ok ]; then
+      echo "$2: Encountered unexpected character < on line 3"
+      exit 1
+    fi
+    echo "$2: OK"
+    ;;
+  -convert)
+    # plutil -convert json [-r] -o <만들 파일 또는 -> <읽을 파일>
+    shift 2
+    if [ "$1" = -r ]; then shift; fi
+    if [ "$2" = - ]; then cat "$3"; else cp "$3" "$2"; fi
+    ;;
+  *)
+    echo "대역이 모르는 부름: $*" >&2
+    exit 64
+    ;;
+esac

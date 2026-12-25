@@ -1,0 +1,4 @@
+#!/bin/bash
+# 시험할 때 lipo 자리에 세우는 대역. 실행 파일이 아이폰용(arm64)이라고 답한다.
+{ printf 'lipo'; printf ' %s' "$@"; echo; } >> "$FAKE/calls.txt"
+echo "arm64"

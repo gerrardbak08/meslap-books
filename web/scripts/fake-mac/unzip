@@ -1,0 +1,4 @@
+#!/bin/bash
+# 시험할 때 unzip 자리에 세우는 대역. unzip -q <앱 파일> -d <풀 곳>으로 불리면 앱 폴더만 만들어 둔다.
+{ printf 'unzip'; printf ' %s' "$@"; echo; } >> "$FAKE/calls.txt"
+mkdir -p "$4/Payload/App.app"
