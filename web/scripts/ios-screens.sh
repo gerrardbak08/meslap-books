@@ -5,6 +5,12 @@ set -euo pipefail
 
 OUT=${1:?화면을 둘 폴더를 적어 주세요}
 BUNDLE_ID=com.meslap.books
+# 느린 맥에서는 화면이 뜨기를 더 오래 기다린다. PACE=2면 두 배로 기다린다 (.github/workflows/ios.yml이 인텔 맥에서 준다).
+PACE=${PACE:-1}
+# 초를 받아 PACE만큼 늘린 값을 준다.
+paced() {
+  awk "BEGIN { print $1 * $PACE }"
+}
 WEB=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -167,7 +173,7 @@ shot() {
   if [ -n "$path" ]; then args+=(-StartPath "$path"); fi
   if [ -n "${THEME:-}" ]; then args+=(-StartTheme "$THEME"); fi
   open_app "$OUT/app-$name" "${args[@]}"
-  sleep "${WAIT:-12}"
+  sleep "$(paced "${WAIT:-12}")"
   xcrun simctl io "$UDID" screenshot --type=png "$OUT/$name.png"
   verdict=$(ask_insets "$OUT/app-$name.err.txt")
   echo "$name $verdict" | tee -a "$OUT/insets.txt"
@@ -180,7 +186,7 @@ sample() {
   local name=$1 wait=$2 verdict
   shift 2
   open_app "$OUT/samples/$name" "$@"
-  sleep "$wait"
+  sleep "$(paced "$wait")"
   verdict=$(ask_insets "$OUT/samples/$name.err.txt")
   echo "$name $verdict" | tee -a "$OUT/insets.txt"
   case "$verdict" in
@@ -238,9 +244,9 @@ shot 10-reader-dark "/books/prayer/$FIRST"
 #   again:  예전 방법. 첫 화면을 연 뒤 조금 기다렸다가 찍을 화면을 한 번 더 불러온다.
 #           이 방법에서는 밀리는 것이 다시 나와야 한다. 나오지 않으면 재는 방법부터 의심한다.
 #   back:   글을 읽던 화면에서 화면을 그리는 프로세스를 죽인다. 아이폰이 메모리를 거둬 갔다가 앱으로 돌아올 때와 같고,
-#           앱이 읽던 화면을 스스로 다시 불러와야 한다.
+#           앱이 읽던 화면을 스스로 다시 불러와야 한다. 글이 다 그려진 뒤에 죽이려고 4초(느린 맥에서는 더) 기다린다.
 #   directq, backq: 각각 direct, back과 같되 앱이 여백 값을 기록하지 않는다. 기록하는 일이 결과를 바꾸는지 견주려는 것이다.
-# 실험은 이 스크립트가 시작한 지 38분이 되면 그친다. 시험 실행 전체가 60분을 넘기면 GitHub이 통째로 취소해,
+# 실험은 이 스크립트가 시작한 지 38분이 되면 그친다. 시험 실행 전체가 90분을 넘기면 GitHub이 통째로 취소해,
 # 뒤에 오는 "실제 아이폰용으로 만들어 보기"와 지금까지 모은 결과까지 잃기 때문이다.
 EXPERIMENT_ENDS=${EXPERIMENT_ENDS:-2280}
 EXPERIMENT_NOTE=""
@@ -264,8 +270,8 @@ else
       sample "again-$delay-r$round" "$(awk "BEGIN { print $delay + 5 }")" -InsetLog 1 -StartAction again -StartPath /records -StartDelay "$delay"
     done
     if late; then break; fi
-    sample "back-r$round" 10 -InsetLog 1 -StartPath "/books/prayer/$FIRST" -StartAction kill -StartDelay 4
-    sample "backq-r$round" 10 -StartPath "/books/prayer/$FIRST" -StartAction kill -StartDelay 4
+    sample "back-r$round" 10 -InsetLog 1 -StartPath "/books/prayer/$FIRST" -StartAction kill -StartDelay "$(paced 4)"
+    sample "backq-r$round" 10 -StartPath "/books/prayer/$FIRST" -StartAction kill -StartDelay "$(paced 4)"
   done
 fi
 if [ -n "$EXPERIMENT_NOTE" ]; then echo "$EXPERIMENT_NOTE"; fi
