@@ -1,6 +1,8 @@
 // GitHub이 맥을 배정하지 못해 시작도 못 하고 취소된 실행을 찾는다.
 // 맥이 모자라면 GitHub은 15분쯤 기다리다가 그 실행을 취소한다. 앱이 잘못된 것이 아니므로 한 번 더 청해 본다
 // (.github/workflows/ios.yml의 "맥이 배정되지 않은 실행 찾기").
+// 같은 가지에 새로 올린 것이 있으면 다시 청하지 않는다. 옛 것을 다시 돌려 봐야 쓸 데가 없고,
+// 이 실행이 끝날 때까지 새로 올린 것의 실행이 시작하지 못하고 기다리기 때문이다.
 // 쓰는 법: GitHub의 시험 실행 안에서 node scripts/ios-unassigned.mjs
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -25,6 +27,17 @@ export function unassignedRunners(jobs, annotations) {
   return runners;
 }
 
+/**
+ * 같은 가지에서 이 실행보다 나중에 청한 실행의 번호를 준다. 하나라도 있으면 이 실행은 새로 올린 것에 밀려난 것이다.
+ * run은 이 실행, runs는 GitHub이 준 실행 목록이다.
+ */
+export function newerRuns(run, runs) {
+  return runs
+    .filter((other) => other.workflow_id === run.workflow_id && other.head_branch === run.head_branch)
+    .filter((other) => other.run_number > run.run_number)
+    .map((other) => other.run_number);
+}
+
 async function main() {
   const {
     GITHUB_API_URL = "https://api.github.com",
@@ -44,6 +57,17 @@ async function main() {
     if (!response.ok) throw new Error(`GitHub이 답하지 않았습니다 (${response.status}): ${path}`);
     return response.json();
   };
+
+  const run = await get(`actions/runs/${GITHUB_RUN_ID}`);
+  const { workflow_runs: runs } = await get(
+    `actions/workflows/${run.workflow_id}/runs?branch=${encodeURIComponent(run.head_branch)}&per_page=20`,
+  );
+  const newer = newerRuns(run, runs);
+  if (newer.length > 0) {
+    console.log(`이 가지에 새로 올린 것이 있어(실행 번호 ${newer.join(", ")}) 이 실행은 다시 청하지 않습니다.`);
+    if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, "runners=[]\n");
+    return;
+  }
 
   const { jobs } = await get(`actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=100`);
   const annotations = {};
