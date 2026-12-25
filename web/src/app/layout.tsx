@@ -21,7 +21,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ko" suppressHydrationWarning>
+    <html lang="ko" data-app={IN_APP || undefined} suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class" themes={["light", "paper", "dark"]} defaultTheme="system" enableColorScheme={false}>
           <StatusShade />

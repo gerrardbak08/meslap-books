@@ -81,6 +81,24 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* 아이폰 앱에서는 메뉴나 제목을 길게 눌러도 글자가 골라지지 않는다. 책 본문과 입력 칸에서만 골라진다. */
+  html[data-app] body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  html[data-app] :is(input, textarea, .reader-content) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* 본문 끝의 "이전 글", "다음 글" 단추는 본문이 아니다. */
+  html[data-app] .reader-content nav {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
   :focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
