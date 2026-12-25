@@ -135,14 +135,15 @@ ask_insets() {
 
 # 화면이 밀렸을 때 더 알아본다. 5초 뒤에도 그대로인지, 앱이 여백을 화면 쪽에 다시 보내게 하면 고쳐지는지 본다.
 # 다시 보내게 하는 방법은 둘이고(forced, toggle), 둘 다 따로 볼 수 있게 번갈아 먼저 쓴다. 뜻은 CapacitorView.swift에 있다.
+# 앱이 답하지 않은 때(모름)에도 부른다. 그때는 5초 뒤에 한 번 더 묻기만 한다.
 CLOSER=0
 look_closer() {
   local name=$1 log=$2 flag kind kinds verdict
   sleep 5
   verdict=$(ask_insets "$log")
   echo "$name+5s $verdict" | tee -a "$OUT/insets.txt"
-  # 기다리기만 해도 맞게 되었으면 더 볼 것이 없다.
-  case "$verdict" in ok*) return 0 ;; esac
+  # 밀린 채로 있을 때만 더 본다. 기다리기만 해도 맞게 되었거나 앱이 답하지 않으면 여기서 그친다.
+  case "$verdict" in shifted*) ;; *) return 0 ;; esac
   flag=$(noted "$log" flag)
   if [ -z "$flag" ]; then return 0; fi
   CLOSER=$((CLOSER + 1))
@@ -234,19 +235,39 @@ shot 10-reader-dark "/books/prayer/$FIRST"
 # 화면이 밀리는 까닭을 찾는 실험. 세 가지 경우를 섞어 가며 되풀이한다.
 #   load: 첫 화면이 뜬 뒤 다른 화면으로 한 번 더 옮겨 간다. 위에서 화면을 찍을 때 쓰는 방법이다.
 #         옮겨 가기까지 기다리는 시간을 바꿔 가며 본다.
-#   quiet: load와 같되 앱이 여백 값을 기록하지 않는다. 기록하는 일이 결과를 바꾸는지 견주려는 것이다.
 #   cold: 앱을 그냥 연다. 쓰는 사람이 앱을 여는 것과 같다.
 #   kill: 화면을 그리는 프로세스를 죽인다. 아이폰이 메모리를 거둬 갔다가 앱으로 돌아올 때와 같다.
-for round in 1 2 3; do
-  for delay in 0.2 0.5 0.8 1.1 1.4 1.7 2.0 2.5 3.5 6.0; do
-    sample "load-$delay-r$round" "$(awk "BEGIN { print $delay + 5 }")" -InsetLog 1 -StartPath /records -StartDelay "$delay"
+#   quiet, coldq, killq: 각각 load, cold, kill과 같되 앱이 여백 값을 기록하지 않는다.
+#         기록하는 일이 결과를 바꾸는지 견주려는 것이다.
+# 실험은 이 스크립트가 시작한 지 38분이 되면 그친다. 시험 실행 전체가 60분을 넘기면 GitHub이 통째로 취소해,
+# 뒤에 오는 "실제 아이폰용으로 만들어 보기"와 지금까지 모은 결과까지 잃기 때문이다.
+EXPERIMENT_ENDS=${EXPERIMENT_ENDS:-2280}
+EXPERIMENT_NOTE=""
+# 시간이 다 되었으면 그친 까닭을 적어 두고 참을 준다.
+late() {
+  if [ "$SECONDS" -lt "$EXPERIMENT_ENDS" ]; then return 1; fi
+  EXPERIMENT_NOTE="실험: 시간이 모자라 ${SECONDS}초에서 그침 (${round}번째 바퀴)"
+}
+if ! grep -qE "^[0-9][0-9]-[^ +]+ (ok|shifted)( |$)" "$OUT/insets.txt"; then
+  # 앱에 묻는 길이 막혔으면 되풀이해 열어 보아도 알 수 있는 것이 없다.
+  EXPERIMENT_NOTE="실험: 화면을 찍는 동안 앱이 한 번도 답하지 않아 하지 않음"
+else
+  for round in 1 2 3; do
+    for delay in 0.2 0.5 0.8 1.1 1.4 1.7 2.0 2.5 3.5 6.0; do
+      if late; then break 2; fi
+      sample "load-$delay-r$round" "$(awk "BEGIN { print $delay + 5 }")" -InsetLog 1 -StartPath /records -StartDelay "$delay"
+    done
+    for n in 1 2 3; do
+      if late; then break 2; fi
+      sample "quiet-r$round-$n" 7 -StartPath /records
+      sample "cold-r$round-$n" 5 -InsetLog 1
+      sample "coldq-r$round-$n" 5
+      sample "kill-r$round-$n" 9 -InsetLog 1 -StartAction kill -StartDelay 3
+      sample "killq-r$round-$n" 9 -StartAction kill -StartDelay 3
+    done
   done
-  for n in 1 2 3; do
-    sample "quiet-r$round-$n" 7 -StartPath /records
-    sample "cold-r$round-$n" 5 -InsetLog 1
-    sample "kill-r$round-$n" 9 -InsetLog 1 -StartAction kill -StartDelay 3
-  done
-done
+fi
+if [ -n "$EXPERIMENT_NOTE" ]; then echo "$EXPERIMENT_NOTE"; fi
 
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
 sleep 3
@@ -274,6 +295,7 @@ tail -c 60000000 "$OUT/samples/webkit.txt" > "$OUT/webkit-log.txt" || true
   for image in "$OUT"/*.png; do
     echo "$(basename "$image") $(sips -g pixelWidth -g pixelHeight "$image" | awk '/pixel/ { printf "%s ", $2 }')"
   done
+  if [ -n "$EXPERIMENT_NOTE" ]; then echo "$EXPERIMENT_NOTE"; fi
   echo "여백 판정 (경우, 판정, 횟수):"
   awk '{
     split($1, part, "+")

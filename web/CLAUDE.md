@@ -38,6 +38,7 @@ CLAUDE.md / DESIGN.md를 따라라. 토큰이나 컴포넌트에 없는 요소�
 - `ios/`: 아이폰 앱 틀(Capacitor). 앱 이름, 아이콘, 시작 화면, 주소에 맞는 화면 파일을 고르는 규칙(`ios/App/App/CapacitorView.swift`)이 있다. 이 규칙은 `scripts/app-routes.mjs`와 같아야 한다.
 - 아이폰은 저장 공간이 모자라면 화면 쪽 저장소(localStorage)를 비울 수 있다. 그래서 앱에서는 `storage.ts`의 모든 기록과 화면 색을 아이폰 보관함에도 적고, 사라지면 되살린다(`src/lib/keep.ts`, `src/components/keep-records.tsx`). 기록은 `storage.ts`의 저장소로만 저장한다. localStorage에 직접 적으면 보관되지 않는다.
 - 맥이 없어도 `.github/workflows/ios.yml`이 가상 아이폰에서 앱을 만들어 실행하고 화면을 찍는다(`scripts/ios-screens.sh`). 이어서 앱스토어에 올리는 것과 같은 모양(실제 아이폰용, 서명 없이)으로도 만들어 보고, 올릴 때 걸릴 것을 본다(`scripts/ios-device-build.sh`, 보는 항목은 `scripts/ios-bundle.mjs`).
+- GitHub에 맥이 모자라면 실행이 15분쯤 기다리다 시작도 못 하고 취소된다. 그런 실행만 골라 한 번 더 청한다(`scripts/ios-unassigned.mjs`). 돌다가 실패한 실행은 다시 돌리지 않는다.
 - 화면을 찍을 때마다 화면 맨 위가 시계 밑으로 밀려 들어가지 않았는지 앱에 물어 가린다(`scripts/ios-insets.mjs`). 묻는 말에 답하는 코드는 `CapacitorView.swift`의 `#if DEBUG` 안에 있고, 올리는 앱에는 들어가지 않는다.
 - Apple이 밖에 내놓지 않은 기능(이름이 `_`로 시작하는 것)은 `#if DEBUG` 안에서만 쓰고, 쓰는 이름을 `ios-bundle.mjs`의 `TEST_ONLY_NAMES`에 적는다. 올릴 앱에 섞여 들어가면 심사에서 걸린다.
 - 앱 식별자(`capacitor.config.ts`의 `appId`)는 앱스토어에 처음 올린 뒤에는 바꿀 수 없다. 올리기 전에 꼭 확인받는다.
