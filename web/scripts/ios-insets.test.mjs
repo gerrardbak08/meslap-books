@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { insetVerdict, screenProblems } from "./ios-insets.mjs";
+import { describeVerdict, insetVerdict, pageDrawn, screenProblems } from "./ios-insets.mjs";
 
 // 앱이 남기는 기록과 같은 모양. device는 아이폰이 알려 준 여백, used는 화면이 실제로 쓴 여백이다.
 const log = ({ device = "62/34", used = "62px 34px", env = "62px 0px 34px 0px" } = {}) =>
@@ -75,7 +75,167 @@ test("화면이 받은 원래 값(env)도 함께 돌려준다", () => {
   assert.deepEqual(verdict.env, { top: 0, bottom: 0 });
 });
 
+// 아래 기록은 2026-12-25에 GitHub의 맥에서 앱이 실제로 남긴 줄이다.
+// 인텔 맥은 가끔 아주 느려서, 화면이 다 뜨기 전에 물은 때가 있었다. 그때는 화면이 밀린 것이 아니라 아직 그려지지 않은 것이다.
+const real = (...lines) => lines.map((line) => `2026-12-25 11:46:42.027 App[17301:56012] ${line}`).join("\n");
+const COVER = '"viewport":"width=device-width, initial-scale=1, viewport-fit=cover"';
+
+test("화면을 불러오는 중에 물었으면 밀림이 아니라 모름이다", () => {
+  const verdict = insetVerdict(
+    real(
+      "INSETS at-probe win=62/34 web=62/34 page=0/0 contain=1 loading=1 progress=30 url=/books/prayer item=/books/prayer",
+      `INSETS probe {"used":"0px 0px","env":"0px 0px 0px 0px","shown":"0px",${COVER},"path":"/books/prayer","ready":"loading","size":"402x874","scrollY":0,"origin":1798199194977,"now":1798199209011,"nav":"0/0/0/0","paint":""}`,
+    ),
+  );
+  assert.equal(verdict.status, "unknown");
+  assert.equal(verdict.reason, "loading");
+  assert.match(describeVerdict(verdict), /^모름 \(화면을 아직 불러오는 중/);
+});
+
+test("화면 프로세스가 죽어 다시 불러오는 중에 물었어도 모름이다", () => {
+  const verdict = insetVerdict(
+    real(
+      "INSETS kill _killWebContentProcess",
+      "INSETS at-probe win=62/34 web=62/34 page=62/34 contain=0 loading=1 progress=30 url=/books/prayer/223429431843 item=/books/prayer/223429431843",
+      `INSETS probe {"used":"0px 0px","env":"0px 0px 0px 0px","shown":null,${COVER},"path":"/books/prayer/223429431843","ready":"loading","size":"402x874","scrollY":0,"origin":1798200321012,"now":1798200321136,"nav":"0/0/0/0","paint":""}`,
+    ),
+  );
+  assert.equal(verdict.status, "unknown");
+  assert.equal(verdict.reason, "loading");
+});
+
+test("화면이 들어오기 전의 빈 문서에 물었으면 모름이다", () => {
+  const verdict = insetVerdict(
+    real(
+      "INSETS at-probe win=62/34 web=62/34 page=0/0 contain=1 loading=1 progress=10 url=/settings item=-",
+      'INSETS probe {"used":"0px 0px","env":"0px 0px 0px 0px","shown":null,"path":"blank","ready":"complete","scrollY":0,"origin":1798199403760,"now":1798199403859,"nav":null,"paint":""}',
+    ),
+  );
+  assert.equal(verdict.status, "unknown");
+  assert.equal(verdict.reason, "blank");
+  assert.match(describeVerdict(verdict), /^모름 \(아직 빈 화면/);
+});
+
+test("다 불러왔어도 앱이 화면의 첫 그림을 받기 전이면 모름이다", () => {
+  // 화면 쪽은 다 불러왔다고 하지만(ready complete), 앱은 아직 이 화면이 여백까지 쓰는 화면인지 모른다(contain=1).
+  // 그때 아이폰 화면에는 아무것도 그려져 있지 않았다.
+  const verdict = insetVerdict(
+    real(
+      "INSETS at-probe win=62/34 web=62/34 page=0/0 contain=1 loading=0 progress=100 url=/books/prayer item=/books/prayer",
+      `INSETS probe {"used":"0px 0px","env":"0px 0px 0px 0px","shown":"0px",${COVER},"path":"/books/prayer","ready":"complete","size":"402x874","scrollY":0,"origin":1798199194980,"now":1798199214686,"nav":"0/16998/16998/17148","paint":"first-contentful-paint=16978"}`,
+    ),
+  );
+  assert.equal(verdict.status, "unknown");
+  assert.equal(verdict.reason, "undrawn");
+  assert.match(describeVerdict(verdict), /^모름 \(화면이 아직 그려지지 않음/);
+});
+
+test("앱은 여백을 아는데 다 그려진 화면이 0을 쓰면 밀림이다", () => {
+  // 예전 시험 방법으로 열어 실제로 밀렸을 때의 기록(iOS 27.2).
+  const verdict = insetVerdict(
+    real(
+      "INSETS at-probe win=62/34 web=62/34 page=62/34 contain=0 loading=0 progress=100 url=/records item=/records",
+      `INSETS probe {"used":"0px 0px","env":"0px 0px 0px 0px","shown":"0px",${COVER},"path":"/records","ready":"complete","size":"402x874","scrollY":0,"origin":1798193186417,"now":1798193193289,"nav":"0/79/79/121","paint":"first-contentful-paint=232"}`,
+    ),
+  );
+  assert.equal(verdict.status, "shifted");
+  assert.match(describeVerdict(verdict), /^밀림 /);
+});
+
+test("다 그려진 뒤에 물은 답은 맞음이다", () => {
+  const verdict = insetVerdict(
+    real(
+      "INSETS at-probe win=62/34 web=62/34 page=62/34 contain=0 loading=0 progress=100 url=/books/prayer/223429431843 item=/books/prayer/223429431843",
+      `INSETS probe {"used":"62px 34px","env":"62px 0px 34px 0px","shown":"62px",${COVER},"path":"/books/prayer/223429431843","ready":"complete","size":"402x874","scrollY":0,"origin":1798200321012,"now":1798200362714,"nav":"0/154/154/371","paint":"first-contentful-paint=852"}`,
+    ),
+  );
+  assert.equal(verdict.status, "ok");
+});
+
+test("앱이 답하지 않은 모름은 까닭을 그렇게 적는다", () => {
+  const verdict = insetVerdict("");
+  assert.equal(verdict.reason, "silent");
+  assert.equal(describeVerdict(verdict), "모름 (앱이 여백을 답하지 않음)");
+});
+
 // 시험 스크립트(ios-screens.sh)가 화면마다 한 줄씩 적어 둔 판정. 이름, 판정, 설명 순서다.
+// 화면이 다 그려졌는지 가리기. 화면을 찍거나 여백을 묻기 전에, 앱이 적어 가는 상태 줄을 보며 기다릴 때 쓴다.
+// 인텔 맥에서 책 화면이 뜨는 데 36초가 걸린 때의 줄이다. 마지막 줄에서야 앱이 화면의 첫 그림을 받았다.
+const SLOW_START = [
+  "INSETS win=- web=0/0 page=0/0 contain=1 loading=0 progress=0 url=- item=-",
+  "INSETS open /books/prayer",
+  "INSETS win=62/34 web=62/34 page=0/0 contain=1 loading=1 progress=10 url=/books/prayer item=-",
+  "INSETS win=62/34 web=62/34 page=0/0 contain=1 loading=0 progress=0 url=- item=-",
+  "INSETS win=62/34 web=62/34 page=0/0 contain=1 loading=1 progress=10 url=/books/prayer item=-",
+  "INSETS win=62/34 web=62/34 page=0/0 contain=1 loading=1 progress=30 url=/books/prayer item=/books/prayer",
+  "INSETS win=62/34 web=62/34 page=0/0 contain=1 loading=1 progress=69 url=/books/prayer item=/books/prayer",
+  "INSETS win=62/34 web=62/34 page=0/0 contain=1 loading=0 progress=100 url=/books/prayer item=/books/prayer",
+  "INSETS win=62/34 web=62/34 page=62/34 contain=0 loading=0 progress=100 url=/books/prayer item=/books/prayer",
+];
+// 첫 화면이 다 그려진 뒤에 화면 프로세스를 죽였을 때의 줄이다(iOS 27.2). 앱이 화면을 스스로 다시 불러온다.
+const KILLED = [
+  "INSETS win=62/34 web=62/34 page=0/0 contain=1 loading=0 progress=100 url=/ item=/",
+  "INSETS win=62/34 web=62/34 page=62/34 contain=0 loading=0 progress=100 url=/ item=/",
+  "INSETS kill _killWebContentProcess",
+  "INSETS win=62/34 web=62/34 page=62/34 contain=0 loading=1 progress=10 url=/ item=/",
+  "INSETS win=62/34 web=62/34 page=62/34 contain=0 loading=1 progress=30 url=/ item=/",
+  "INSETS win=62/34 web=62/34 page=0/0 contain=1 loading=1 progress=30 url=/ item=/",
+  "INSETS win=62/34 web=62/34 page=0/0 contain=1 loading=0 progress=100 url=/ item=/",
+  "INSETS win=62/34 web=62/34 page=62/34 contain=0 loading=0 progress=100 url=/ item=/",
+];
+// 예전 방법으로 열었을 때의 줄이다(iOS 27.2). 첫 화면이 다 그려진 뒤에 찍을 화면을 한 번 더 불러왔다.
+const LOADED_TWICE = [
+  "INSETS win=62/34 web=62/34 page=0/0 contain=1 loading=0 progress=100 url=/ item=/",
+  "INSETS win=62/34 web=62/34 page=62/34 contain=0 loading=0 progress=100 url=/ item=/",
+  "INSETS load /records",
+  "INSETS win=62/34 web=62/34 page=62/34 contain=0 loading=1 progress=10 url=/records item=/",
+  "INSETS win=62/34 web=62/34 page=62/34 contain=0 loading=1 progress=48 url=/records item=/records",
+  "INSETS win=62/34 web=62/34 page=62/34 contain=0 loading=0 progress=100 url=/records item=/records",
+];
+// 기록의 앞쪽 줄만 남긴다. 앱이 거기까지 적었을 때 스크립트가 읽는 것과 같다.
+const upTo = (lines, count) => real(...lines.slice(0, count));
+
+test("앱이 화면의 첫 그림을 받기 전에는 다 그려진 것이 아니다", () => {
+  for (let count = 0; count < SLOW_START.length; count += 1) {
+    assert.equal(pageDrawn(upTo(SLOW_START, count)), false, SLOW_START[count - 1] ?? "빈 기록");
+  }
+});
+
+test("다 불러오고 앱이 화면의 첫 그림까지 받으면 다 그려진 것이다", () => {
+  assert.equal(pageDrawn(real(...SLOW_START)), true);
+});
+
+test("화면 프로세스를 죽이라고 시킨 실행은 죽은 뒤 다시 다 그려져야 다 그려진 것이다", () => {
+  for (let count = 0; count < KILLED.length; count += 1) {
+    assert.equal(pageDrawn(upTo(KILLED, count), "kill"), false, KILLED[count - 1] ?? "빈 기록");
+  }
+  assert.equal(pageDrawn(real(...KILLED), "kill"), true);
+});
+
+test("예전 방법으로 연 실행은 두 번째로 불러온 화면이 다 그려져야 다 그려진 것이다", () => {
+  for (let count = 0; count < LOADED_TWICE.length; count += 1) {
+    assert.equal(pageDrawn(upTo(LOADED_TWICE, count), "again"), false, LOADED_TWICE[count - 1] ?? "빈 기록");
+  }
+  assert.equal(pageDrawn(real(...LOADED_TWICE), "again"), true);
+});
+
+test("시킨 일을 알려 주지 않으면 처음 그려진 화면을 다 그려진 것으로 본다", () => {
+  // 그래서 스크립트는 앱에 시킨 일(-StartAction)을 함께 알려 주어야 한다.
+  assert.equal(pageDrawn(upTo(LOADED_TWICE, 2)), true);
+  assert.equal(pageDrawn(upTo(KILLED, 2)), true);
+});
+
+test("앱이 다른 화면을 불러오거나 프로세스를 죽인 바로 뒤에는 앞서 그려진 화면을 치지 않는다", () => {
+  assert.equal(pageDrawn(upTo(LOADED_TWICE, 3)), false);
+  assert.equal(pageDrawn(upTo(KILLED, 3)), false);
+});
+
+test("앱이 첫 그림을 받았는지 적지 못하는 iOS에서는 다 불러온 것으로 가린다", () => {
+  // contain 값은 화면 엔진이 밖에 내놓지 않은 것이라, 읽을 수 없는 iOS에서는 앱이 적지 않는다. 그런 줄을 지어 본 것이다.
+  assert.equal(pageDrawn(real("INSETS win=62/34 web=62/34 loading=1 progress=48 url=/records item=/records")), false);
+  assert.equal(pageDrawn(real("INSETS win=62/34 web=62/34 loading=0 progress=100 url=/records item=/records")), true);
+});
+
 const screens = (...lines) => lines.join("\n") + "\n";
 const good = "맞음 (여백 위 62, 아래 34)";
 const pushed = "밀림 (아이폰의 여백은 위 62, 아래 34인데 화면은 위 0, 아래 0을 씀)";

@@ -11,6 +11,9 @@ PACE=${PACE:-1}
 paced() {
   awk "BEGIN { print $1 * $PACE }"
 }
+# 화면이 다 그려지기를 기다려 주는 시간(초). 앱을 연 때부터 센다. 느린 맥에서도 늘리지 않는다.
+# 앱은 연 뒤 4분 동안만 묻는 말에 답하므로(CapacitorView.swift), 묻기까지 그 안에 마치도록 150초로 둔다.
+READY_LIMIT=${READY_LIMIT:-150}
 WEB=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -96,12 +99,41 @@ mkdir -p "$OUT/samples"
 : > "$OUT/insets.txt"
 
 # 앱을 연다. 첫 낱말은 앱 기록을 둘 파일 이름(확장자 없이)이고, 나머지는 앱에 넘기는 실행 인자다.
-# 실행 인자의 뜻은 ios/App/App/CapacitorView.swift에 있다.
+# 실행 인자의 뜻은 ios/App/App/CapacitorView.swift에 있다. 연 때(스크립트가 시작한 뒤 몇 초인지)를 OPENED에 적어 둔다.
+OPENED=0
 open_app() {
   local log=$1
   shift
   xcrun simctl launch --terminate-running-process --stdout="$log.log.txt" --stderr="$log.err.txt" \
     "$UDID" "$BUNDLE_ID" -AppleLanguages "(ko)" -AppleLocale ko_KR -InsetProbe 1 "$@" > /dev/null
+  OPENED=$SECONDS
+}
+
+# 앱 기록으로 보아 화면이 다 그려졌으면 참이다. 둘째 낱말은 앱에 시킨 일(-StartAction)이고, 시킨 일이 없으면 비운다.
+# 가리는 규칙은 scripts/ios-insets.mjs에 있다. 앱이 상태를 기록하는 실행(-InsetLog 1)에서만 가릴 수 있다.
+drawn() {
+  node "$WEB/scripts/ios-insets.mjs" --drawn "$1" "${2:-}"
+}
+
+# 화면이 다 그려질 때까지 기다린다. 이름, 앱 기록, 먼저 기다릴 시간(초), 앱에 시킨 일을 받는다.
+# 정해 둔 시간을 먼저 기다린다. 그때 다 그려져 있으면(보통 그렇다) 바로 돌아온다.
+# 덜 그려졌으면 1초마다 다시 보고, 다 그려지면 화면이 자리를 잡게 4초(느린 맥에서는 더) 더 둔다.
+# 앱을 연 지 READY_LIMIT초가 되어도 덜 그려졌으면 알리고 돌아온다. 그때 물으면 판정은 모름이 된다.
+# 느린 맥에서는 앱이 뜨는 데만 20초가 넘게 걸릴 때가 있다. 정해 둔 시간만 기다리면 빈 화면을 찍고 묻게 된다.
+wait_drawn() {
+  local name=$1 log=$2 wait=$3 action=${4:-}
+  local ends=$((OPENED + READY_LIMIT))
+  sleep "$wait"
+  if drawn "$log" "$action"; then return 0; fi
+  while [ "$SECONDS" -lt "$ends" ]; do
+    sleep 1
+    if drawn "$log" "$action"; then
+      sleep "$(paced 4)"
+      # 그 사이에 앱이 화면을 다시 불러오기 시작했으면 더 기다린다.
+      if drawn "$log" "$action"; then return 0; fi
+    fi
+  done
+  echo "$name: 앱을 연 지 ${READY_LIMIT}초가 지나도 화면이 다 그려지지 않음"
 }
 
 # 앱 기록에서 "INSETS 낱말" 뒤에 적힌 것 가운데 마지막 것을 준다.
@@ -166,6 +198,7 @@ look_closer() {
 # 이름과 주소를 받아, 그 화면에서 앱을 열고 찍는다. 주소가 없으면 첫 화면이다.
 # 앱은 첫 화면을 거치지 않고 그 화면에서 바로 열린다. 첫 화면을 연 뒤에 한 번 더 불러오면 화면이 밀릴 수 있다(CapacitorView.swift).
 # THEME을 주면 앱에서 그 화면 색(light, paper, dark, system)을 고른 것으로 연다. 고른 색은 다음에 열 때도 남는다.
+# WAIT초(주지 않으면 12초)를 기다리고, 그때까지 화면이 덜 그려졌으면 다 그려질 때까지 더 기다린 뒤에 찍는다.
 # 찍은 뒤에는 화면이 밀리지 않았는지 앱에 물어 insets.txt에 적는다.
 shot() {
   local name=$1 path=${2:-} verdict
@@ -173,7 +206,7 @@ shot() {
   if [ -n "$path" ]; then args+=(-StartPath "$path"); fi
   if [ -n "${THEME:-}" ]; then args+=(-StartTheme "$THEME"); fi
   open_app "$OUT/app-$name" "${args[@]}"
-  sleep "$(paced "${WAIT:-12}")"
+  wait_drawn "$name" "$OUT/app-$name.err.txt" "$(paced "${WAIT:-12}")"
   xcrun simctl io "$UDID" screenshot --type=png "$OUT/$name.png"
   verdict=$(ask_insets "$OUT/app-$name.err.txt")
   echo "$name $verdict" | tee -a "$OUT/insets.txt"
@@ -183,10 +216,23 @@ shot() {
 # 화면은 찍지 않고 열기만 해서 여백을 묻는다. 같은 일을 여러 번 되풀이해 얼마나 자주 밀리는지 세려는 것이다.
 # 이름, 기다릴 시간, 앱에 넘길 실행 인자를 받는다. 밀린 때만 화면을 찍어 둔다.
 sample() {
-  local name=$1 wait=$2 verdict
+  local name=$1 wait=$2 verdict arg before="" logged="" action=""
   shift 2
+  # 앱이 상태를 기록하는지(-InsetLog 1)와 앱에 시킨 일(-StartAction)을 실행 인자에서 읽는다.
+  for arg in "$@"; do
+    case "$before" in
+      -InsetLog) logged=$arg ;;
+      -StartAction) action=$arg ;;
+    esac
+    before=$arg
+  done
   open_app "$OUT/samples/$name" "$@"
-  sleep "$(paced "$wait")"
+  if [ "$logged" = 1 ]; then
+    wait_drawn "$name" "$OUT/samples/$name.err.txt" "$(paced "$wait")" "$action"
+  else
+    # 상태를 기록하지 않는 실행은 다 그려졌는지 알 길이 없어, 정해 둔 시간만 기다린다.
+    sleep "$(paced "$wait")"
+  fi
   verdict=$(ask_insets "$OUT/samples/$name.err.txt")
   echo "$name $verdict" | tee -a "$OUT/insets.txt"
   case "$verdict" in
