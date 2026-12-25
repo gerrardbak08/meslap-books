@@ -16,6 +16,7 @@ CLAUDE.md / DESIGN.md를 따라라. 토큰이나 컴포넌트에 없는 요소�
 | 앱 화면을 서버 없이 미리 보기 | `node scripts/serve-app.mjs 3111` |
 | 화면을 아이폰 앱 틀에 넣기 | `npx cap sync ios` (Node 24 이상) |
 | 기존 앱에서 책 다시 가져오기 | `npm run import-books` |
+| 아이콘 파일 다시 만들기 | `npm run make-icons` (모양과 색은 `scripts/make-icons.mjs`, DESIGN.md의 아이콘) |
 
 ## 구조
 

@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "import-books": "node scripts/import-books.mjs",
+    "make-icons": "node scripts/make-icons.mjs",
     "test": "node --test scripts/*.test.mjs"
   },
   "dependencies": {
