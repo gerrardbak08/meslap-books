@@ -48,7 +48,7 @@ export default async function BookPage({ params }: Props) {
           <h1 className="text-2xl leading-snug font-extrabold tracking-tight">{book.title}</h1>
           <p className="mt-1.5 text-muted-foreground">{book.subtitle}</p>
           <p className="text-muted-foreground">박상혁 지음</p>
-          <BookProgress slug={book.slug} count={book.count} />
+          <BookProgress slug={book.slug} parts={book.chapters.length} count={book.count} />
           <SaveBook slug={book.slug} />
         </header>
         <ChapterList

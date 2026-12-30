@@ -10,7 +10,7 @@ const CACHE = PREFIX + BUILD;
 const SHELL = ["/", "/search", "/records", "/settings", "/settings/about", "/settings/policy", "/offline"];
 const AT_ONCE = 6;
 /** 본문과 화면에 쓰는 글꼴 */
-const FONTS = ['400 1em "Gowun Batang"', '700 1em "Gowun Batang"', '1em "Pretendard Variable"', '1em "DM Mono"'];
+const FONTS = ['400 1em "Gowun Batang"', '700 1em "Gowun Batang"', '1em "Pretendard Variable"', '1em "Noto Serif KR Books"'];
 
 /** 앱에는 모든 책이 들어 있어서 따로 저장할 것이 없다. */
 export const canSaveOffline = () =>

@@ -11,13 +11,14 @@
     "typecheck": "tsc --noEmit",
     "import-books": "node scripts/import-books.mjs",
     "make-icons": "node scripts/make-icons.mjs",
+    "make-fonts": "node scripts/make-fonts.mjs",
+    "make-covers": "node scripts/make-covers.mjs",
     "test": "node --test scripts/*.test.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^9.2.1",
     "@capacitor/ios": "^9.2.1",
     "@capacitor/preferences": "^9.0.3",
-    "@fontsource/dm-mono": "^5.3.1",
     "@fontsource/gowun-batang": "^5.3.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -40,6 +41,9 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.31",
+    "fontverter": "^2.1.0",
+    "harfbuzzjs": "^1.6.4",
+    "subset-font": "^2.10.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3"
   },
