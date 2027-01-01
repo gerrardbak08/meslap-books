@@ -47,10 +47,12 @@ export default async function ArticlePage({ params }: Props) {
       prevId={prevId}
       nextId={nextId}
     >
-      <header className="opening">
-        <ArticleTitle title={article.title} />
-      </header>
-      <ArticleBody slug={book.slug} articleId={article.id} blocks={article.blocks} />
+      <ArticleBody
+        slug={book.slug}
+        articleId={article.id}
+        title={<ArticleTitle title={article.title} />}
+        blocks={article.blocks}
+      />
       <footer data-unit="end" className="border-t pt-4 font-sans text-sm text-muted-foreground">
         <p>
           <time dateTime={article.date.replaceAll(".", "-")}>{article.date}</time>{" "}

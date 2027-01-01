@@ -4,7 +4,7 @@ import type { Block } from "@/lib/books";
  * 블로그 원고의 줄은 종류(h2, h3, p…)와 쓰임이 다를 때가 많다. 화면에 그릴 때 어떤 줄인지 가려 준다.
  * 글자와 순서는 바꾸지 않는다. 가려내지 못한 줄은 보통 글(body)로 둔다.
  */
-export type Role = "skip" | "ref" | "verse" | "outline" | "heading" | "sub" | "lead" | "body";
+export type Role = "skip" | "ref" | "verse" | "outline" | "heading" | "sub" | "number" | "lead" | "body";
 
 /** 글마다 되풀이되는 블로그 머리글 */
 const BANNER = /^(박상혁 목사와 함께 ?하는 .*|본문 ?[|｜ㅣ│∣]?)$/;
@@ -21,6 +21,8 @@ const SHORTEST_VERSE = 10;
 const SHORTEST_NEXT_VERSE = 20;
 /** 제목 자리에 놓였어도 이보다 길면 문장이다. */
 const LONGEST_HEADING = 60;
+/** 번호가 붙은 짧은 줄은 작은 제목이다: "1 계획", "3 교제의 유익은 무엇인가?". 문장이나 말씀 조각("5 장래 일을"), 세는 말("1 데나리온")은 아니다. */
+const NUMBERED = /^\d{1,2} (?!(?:데나리온|년|월|일|장|절|명|개|번|시)(?: |$)).{1,24}(?<![다요을를은는고며][.!?]?)$/;
 
 const startNumber = (text: string) => /^["“]?(\d+) /.exec(text)?.[1];
 
@@ -66,7 +68,8 @@ export function rolesOf(blocks: Block[]): Role[] {
     else if (block.t === "h2" && isOutline(i)) roles.push("outline");
     else if (block.t === "h2" || block.t === "h3") {
       roles.push(line.length > LONGEST_HEADING ? "lead" : block.t === "h2" ? "heading" : "sub");
-    } else roles.push(block.t === "lead" ? "lead" : "body");
+    } else if (block.t === "lead") roles.push("lead");
+    else roles.push(block.t === "p" && NUMBERED.test(line) ? "number" : "body");
 
     if (roles[i] === "verse") {
       lastVerse = lastNumber(line);
@@ -74,6 +77,45 @@ export function rolesOf(blocks: Block[]): Role[] {
     } else if (roles[i] !== "ref") awaitingRef = false;
   });
   return roles;
+}
+
+/** 화면에 그릴 줄의 차례. 종이책처럼 출처를 말씀 뒤에 둔다. */
+export function readingOrder(roles: Role[]): number[] {
+  const order: number[] = [];
+  for (let i = 0; i < roles.length; i++) {
+    let end = i + 1;
+    while (roles[end] === "verse") end++;
+    const verses = Array.from({ length: end - i - 1 }, (_, step) => i + 1 + step);
+    if (roles[i] === "ref") order.push(...verses, i);
+    else if (roles[i] === "verse") {
+      // 말씀이 먼저 나왔으면 뒤의 출처까지 원고 차례대로 둔다.
+      order.push(i, ...verses);
+      if (roles[end] === "ref") order.push(end++);
+    } else {
+      order.push(i);
+      continue;
+    }
+    i = end - 1;
+  }
+  return order;
+}
+
+/** 글을 여는 말씀이 끝나는 자리. 첫 쪽에는 제목과 이 말씀만 둔다. 말씀으로 열지 않는 글은 0이다. */
+export function openingOf(blocks: Block[], roles: Role[]): number {
+  const first = roles.findIndex((role) => role !== "skip");
+  if (blocks[first]?.t === "scripture") return first + 1;
+  let end = first;
+  while (roles[end] === "ref" || roles[end] === "verse") {
+    // 두 번째 출처부터는 새 말씀이다.
+    if (roles[end] === "ref" && roles.slice(first, end).includes("ref")) break;
+    end++;
+  }
+  return roles.slice(first, end).includes("verse") ? end : 0;
+}
+
+/** 출처 앞에 붙은 "본문 |" 같은 머리말 */
+export function refPrefix(text: string) {
+  return /^.*?[|｜ㅣ│∣]\s*/.exec(text)?.[0] ?? "";
 }
 
 function lastNumber(text: string) {

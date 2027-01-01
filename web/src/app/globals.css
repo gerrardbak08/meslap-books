@@ -232,18 +232,26 @@
 }
 
 /* 읽기 화면 본문 */
+/* 읽기 화면의 좌우 여백. 종이책처럼 왼쪽을 넓게 비우고, 글자가 커지면 한 줄이 너무 짧아지지 않게 줄인다. 위아래 줄도 같은 자리에 맞춘다. */
+.reader-frame {
+  --reader-left: min(4.75rem, 19vw);
+  --reader-right: 1.75rem;
+}
+
+.reader-frame[data-size="3"] { --reader-left: min(3.25rem, 13vw); }
+.reader-frame[data-size="4"] { --reader-left: 1.75rem; }
+
 .reader {
-  --gutter: 1.625rem;
   container-type: size;
   position: relative;
   overflow-x: clip;
 }
 
-.reader[data-size="0"] { --reader-size: 1rem; }
-.reader[data-size="1"] { --reader-size: 1.125rem; }
-.reader[data-size="2"] { --reader-size: 1.25rem; }
-.reader[data-size="3"] { --reader-size: 1.4375rem; }
-.reader[data-size="4"] { --reader-size: 1.625rem; }
+.reader-frame[data-size="0"] { --reader-size: 1rem; }
+.reader-frame[data-size="1"] { --reader-size: 1.125rem; }
+.reader-frame[data-size="2"] { --reader-size: 1.25rem; }
+.reader-frame[data-size="3"] { --reader-size: 1.4375rem; }
+.reader-frame[data-size="4"] { --reader-size: 1.625rem; }
 
 .reader[data-mode="scroll"] {
   overflow-y: auto;
@@ -256,9 +264,11 @@
 }
 
 .reader-content {
-  padding: 0.75rem var(--gutter);
+  padding: 1.5rem var(--reader-right) 0.75rem var(--reader-left);
   font-size: var(--reader-size);
-  line-height: 1.85;
+  font-weight: 350;
+  letter-spacing: -0.02em;
+  line-height: 2.15;
 }
 
 .reader[data-font="batang"] .reader-content {
@@ -267,14 +277,25 @@
 
 .reader[data-mode="page"] .reader-content {
   height: 100cqh;
-  column-width: calc(100cqw - var(--gutter) * 2);
-  column-gap: calc(var(--gutter) * 2);
+  column-width: calc(100cqw - var(--reader-left) - var(--reader-right));
+  column-gap: calc(var(--reader-left) + var(--reader-right));
   column-fill: auto;
   transition: transform 180ms ease-out;
 }
 
-.reader-content > * + * {
-  margin-top: 1em;
+.reader-content > * + *,
+.opening-verse > * + *,
+.sentence + .sentence {
+  margin-top: 1.15em;
+}
+
+/* 문장마다 한 덩어리로 띄운다. 짧은 문장은 두 쪽에 걸치지 않는다. */
+.sentence {
+  display: block;
+}
+
+.sentence:not([data-long]) {
+  break-inside: avoid;
 }
 
 .reader-content :is(h1, h2, h3) {
@@ -283,14 +304,23 @@
   line-height: 1.4;
 }
 
-/* 글마다 첫 쪽은 책의 장 표제지처럼 위를 비운다. */
+/* 첫 쪽에는 제목을 위에, 글을 여는 말씀을 아래에 둔다. 높이는 reader.tsx의 fitOpening이 맞춘다. */
 .reader-content .opening {
-  padding-block: 6cqh 1rem;
+  padding-top: 5cqh;
   break-inside: avoid;
 }
 
+.reader-content > .opening + * {
+  margin-top: 2.5rem;
+}
+
+.reader-content[data-opening="page"] > .opening-verse + * {
+  margin-top: 0;
+  break-before: column;
+}
+
 /* 제목과 말씀은 책 색 명조, 목사님의 글은 검정이다. 크기는 모두 em이라 글자 크기 설정을 따른다. */
-.reader-content :is(h1, h2, h3, .outline-line, .pull-quote) {
+.reader-content :is(h1, h2, h3, .outline-line, .number-line, .pull-quote) {
   color: var(--book-ink);
   font-family: var(--font-title);
   font-weight: 500;
@@ -299,7 +329,7 @@
 
 .reader-content h1 {
   font-size: 1.5em;
-  line-height: 1.8;
+  line-height: 1.95;
   text-wrap: balance;
 }
 
@@ -311,9 +341,20 @@
 }
 
 .reader-content h3 {
-  margin-top: 1.6em;
+  margin-top: 2.4em;
+  font-size: 1.06em;
+  line-height: 1.8;
+}
+
+/* "1 계획"처럼 번호가 붙은 짧은 줄. 여럿이 이어지면 목록처럼 붙인다. */
+.reader-content .number-line {
+  margin-top: 2em;
   font-weight: 600;
-  line-height: 1.6;
+  break-after: avoid;
+}
+
+.reader-content .number-line + .number-line {
+  margin-top: 0.5em;
 }
 
 /* 제목 밑줄. 종이책처럼 글자와 떨어뜨려 줄마다 긋는다. */
@@ -339,10 +380,10 @@
   widows: 2;
 }
 
-/* 전자책처럼 글자 단위로 줄을 바꿔 양쪽 끝을 고르게 맞춘다. */
-.reader-content :is(p, li, blockquote) {
-  text-align: justify;
-  word-break: normal;
+/* 낱말이 줄 끝에서 잘리지 않게 하고, 낱말 사이는 늘이지 않는다. */
+.reader-content {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .reader-content mark {
@@ -386,8 +427,6 @@
 
 .reader-content .outline-line {
   line-height: 1.7;
-  text-align: start;
-  word-break: keep-all;
 }
 
 .reader-content .outline-line + .outline-line {
@@ -398,39 +437,27 @@
   font-weight: 600;
 }
 
-/* 말씀은 상자 대신 들여쓰기와 책 색으로 구분한다. 긴 말씀이 두 쪽에 걸쳐도 모양이 끊기지 않는다. */
+/* 말씀은 책 색 명조로 구분하고, 출처는 종이책처럼 말씀 뒤에 작게 둔다. */
 .reader-content .verse {
-  padding-left: 1.25em;
   color: var(--book-ink);
-}
-
-/* 고딕체로 읽을 때도 말씀은 명조로 두어 목사님의 글과 갈린다. */
-.reader[data-font="gothic"] .verse {
   font-family: var(--font-title);
+  font-weight: 600;
+  line-height: 2.1;
 }
 
 .reader-content .verse-ref {
   display: block;
-  padding-left: calc(1.25em / 0.85);
+  margin-top: 0.9em;
   color: var(--book-ink);
   font-family: var(--font-title);
-  font-size: 0.85em;
+  font-size: 0.78em;
   font-style: normal;
-  font-weight: 600;
-  break-after: avoid;
+  font-weight: 500;
 }
 
+.reader-content .verse + .verse-ref,
 .reader-content .verse > .verse-ref {
-  padding-left: 0;
-}
-
-.reader-content > .verse-ref {
-  margin-top: 1.5em;
-}
-
-.reader-content > .verse-ref + .verse,
-.reader-content > .verse + .verse-ref {
-  margin-top: 0.25em;
+  break-before: avoid;
 }
 
 /* 절 번호. 줄 높이에 영향을 주지 않는다. */

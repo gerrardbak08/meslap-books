@@ -61,6 +61,23 @@ type Props = {
   children: ReactNode;
 };
 
+/** 첫 쪽에는 제목과 여는 말씀만 두고 말씀을 쪽의 아래에 놓는다. 한 쪽에 다 들어가지 않는 말씀은 제목 뒤로 이어 쓴다. */
+function fitOpening(content: HTMLElement, page: number) {
+  const title = content.querySelector<HTMLElement>(".opening");
+  const verse = content.querySelector<HTMLElement>(".opening-verse");
+  if (!title || !verse) return;
+  title.style.minHeight = "";
+  delete content.dataset.opening;
+  const { paddingTop, paddingBottom } = getComputedStyle(content);
+  const room = page - parseFloat(paddingTop) - parseFloat(paddingBottom);
+  const length = [...verse.getClientRects()].reduce((sum, rect) => sum + rect.height, 0);
+  // 소수점 아래를 버려 마지막 줄이 다음 쪽으로 밀리지 않게 한다.
+  const space = Math.floor(room - length - parseFloat(getComputedStyle(verse).marginTop)) - 1;
+  if (space < title.offsetHeight) return;
+  title.style.minHeight = `${space}px`;
+  content.dataset.opening = "page";
+}
+
 export function Reader({ slug, bookTitle, id, title, part, prevId, nextId, children }: Props) {
   const router = useRouter();
   const { mode, size, font } = settingsStore.use();
@@ -160,6 +177,7 @@ export function Reader({ slug, bookTitle, id, title, part, prevId, nextId, child
       height = view.clientHeight;
       const at = progress.current ?? 0;
       const rect = target.current && rectOf(content, target.current);
+      fitOpening(content, mode === "page" ? height : 0);
       if (mode === "page") {
         view.scrollTop = 0;
         const count = Math.max(1, Math.ceil((content.scrollWidth - 1) / width));
@@ -344,9 +362,9 @@ export function Reader({ slug, bookTitle, id, title, part, prevId, nextId, child
   };
 
   return (
-    <div data-book={slug} className="relative mx-auto flex h-dvh max-w-app flex-col">
+    <div data-book={slug} data-size={size} className="reader-frame relative mx-auto flex h-dvh max-w-app flex-col">
       <header inert={opener} className="pt-safe text-xs text-muted-foreground">
-        <div className="flex h-10 items-center justify-between gap-3 px-6.5">
+        <div className="flex h-10 items-center justify-between gap-3 pr-(--reader-right) pl-(--reader-left)">
           {/* 첫 쪽에는 글 제목이 크게 있으므로 부 이름을, 그 뒤로는 글 제목을 적는다. */}
           <p className="truncate">
             {paged && page.index === 0 ? `${part.number}부 ${splitTitle(part.title).main}` : title}
@@ -362,7 +380,6 @@ export function Reader({ slug, bookTitle, id, title, part, prevId, nextId, child
         inert={opener}
         className="reader min-h-0 flex-1"
         data-mode={mode}
-        data-size={size}
         data-font={font}
         onScroll={paged ? undefined : recordScroll}
         onPointerDown={() => (selectingAtPress.current = hasSelection())}
@@ -399,7 +416,7 @@ export function Reader({ slug, bookTitle, id, title, part, prevId, nextId, child
           aria-label="읽기 메뉴"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen(true)}
-          className="flex h-11 w-full items-center justify-between gap-3 px-6.5 tabular-nums"
+          className="flex h-11 w-full items-center justify-between gap-3 pr-(--reader-right) pl-(--reader-left) tabular-nums"
         >
           <span className="text-foreground">{placeIn([part], id)?.label}</span>
           <output>{paged ? `${page.index + 1} / ${page.count}쪽` : `${percent}%`}</output>

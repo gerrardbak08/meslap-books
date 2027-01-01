@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { rolesOf, verseNumbers } from "../src/lib/roles.ts";
+import { openingOf, readingOrder, refPrefix, rolesOf, verseNumbers } from "../src/lib/roles.ts";
 
 const content = async (file) => JSON.parse(await readFile(new URL(`../content/${file}`, import.meta.url), "utf8"));
 const books = await Promise.all((await content("catalog.json")).map(({ slug }) => content(`books/${slug}.json`)));
@@ -64,7 +64,7 @@ test("여러 줄로 나뉜 말씀은 절 번호가 이어지는 동안 말씀이
   assert.deepEqual(roles(["p", "이사야 61:1"], ["p", "1 주 여호와의 영이 내게 내리셨으니"], ["p", "2 그리스도의 세 직분"]), [
     "ref",
     "verse",
-    "body",
+    "number",
   ]);
 });
 
@@ -112,4 +112,36 @@ test("모든 책에서 목사님의 글(습니다, 것이다)을 말씀으로 �
       if (role === "verse" && !modern) assert.doesNotMatch(blocks[i].c, /니다[.!?”"\s]*$|(?:것이|않는|않았|하신)다\.$/, `${id} ${i}`);
     });
   }
+});
+
+test("번호가 붙은 짧은 줄은 작은 제목이다", () => {
+  assert.deepEqual(roles(["p", "1 계획"], ["p", "글입니다."], ["p", "3 교제의 유익은 무엇인가?"], ["p", "글입니다."]), ["number", "body", "number", "body"]);
+  // 문장, 말씀 조각, 세는 말은 제목이 아니다.
+  for (const line of ["1 우리는 연약하다", "4 교회에서 하고 싶은 사역을 적어보세요", "5 장래 일을", "1 데나리온 : 하루 품삯", "100점", "2008년 한 달 기도 이후", "3 " + "긴 줄 ".repeat(10)]) {
+    assert.deepEqual(roles(["p", line]), ["body"], line);
+  }
+});
+
+test("출처는 말씀 뒤에 보여 준다", () => {
+  assert.deepEqual(readingOrder(["ref", "verse", "verse", "body"]), [1, 2, 0, 3]);
+  assert.deepEqual(readingOrder(["ref", "verse", "ref", "verse"]), [1, 0, 3, 2]);
+  // 말씀이 먼저 나온 원고는 그대로 둔다.
+  assert.deepEqual(readingOrder(["verse", "ref", "verse"]), [0, 1, 2]);
+  assert.deepEqual(readingOrder(["ref", "body", "ref"]), [0, 1, 2]);
+});
+
+test("글을 여는 말씀은 첫 쪽에 둔다", () => {
+  const opening = (...lines) => openingOf(lines.map(([t, c]) => ({ t, c, ref: "" })), rolesOf(lines.map(([t, c]) => ({ t, c }))));
+  const ref = ["p", "요한복음 3:16"];
+  const verse = ["p", "16 하나님이 세상을 이처럼 사랑하사"];
+  assert.equal(opening(ref, verse, ["p", "글"]), 2);
+  assert.equal(opening(["h3", "박상혁 목사와 함께하는 신학 산책"], ref, verse, ["p", "글"]), 3);
+  assert.equal(opening(["scripture", "말씀"], ["p", "글"]), 1);
+  assert.equal(opening(["p", "글"], ref, verse), 0);
+  assert.equal(opening(ref, ["p", "글"]), 0);
+});
+
+test("출처 앞의 머리말은 화면에서 뺀다", () => {
+  assert.equal(refPrefix("본문 | 로마서 8:5"), "본문 | ");
+  assert.equal(refPrefix("로마서 8:5"), "");
 });

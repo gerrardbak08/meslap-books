@@ -5,8 +5,16 @@ const EXCERPT = 60;
 
 const unitsIn = (root: Element) => [...root.querySelectorAll<HTMLElement>("[data-unit]")];
 
-/** 문단 안에서 offset번째 글자가 그려진 자리 */
+/** 문단 안에서 offset번째 글자가 그려진 자리. 문장 사이의 빈칸처럼 그려지지 않는 글자는 바로 앞 글자의 자리로 본다. */
 function charRect(unit: Element, offset: number): DOMRect {
+  for (let at = offset; at >= 0; at--) {
+    const rect = drawnRect(unit, at);
+    if (rect) return rect;
+  }
+  return unit.getClientRects()[0] ?? unit.getBoundingClientRect();
+}
+
+function drawnRect(unit: Element, offset: number): DOMRect | undefined {
   const walker = document.createTreeWalker(unit, NodeFilter.SHOW_TEXT);
   let left = offset;
   while (walker.nextNode()) {
@@ -15,11 +23,10 @@ function charRect(unit: Element, offset: number): DOMRect {
       const range = document.createRange();
       range.setStart(node, left);
       range.setEnd(node, left + 1);
-      return range.getClientRects()[0] ?? range.getBoundingClientRect();
+      return [...range.getClientRects()].find(({ height }) => height > 0);
     }
     left -= node.length;
   }
-  return unit.getClientRects()[0] ?? unit.getBoundingClientRect();
 }
 
 export function rectOf(root: Element, { unit, offset }: Location) {
