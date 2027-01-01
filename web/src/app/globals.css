@@ -232,14 +232,10 @@
 }
 
 /* 읽기 화면 본문 */
-/* 읽기 화면의 좌우 여백. 종이책처럼 왼쪽을 넓게 비우고, 글자가 커지면 한 줄이 너무 짧아지지 않게 줄인다. 위아래 줄도 같은 자리에 맞춘다. */
+/* 읽기 화면의 좌우 여백. 양쪽을 같게 두어 글이 화면 가운데에 놓인다. 위아래 줄도 같은 자리에 맞춘다. */
 .reader-frame {
-  --reader-left: min(4.75rem, 19vw);
-  --reader-right: 1.75rem;
+  --reader-side: 2rem;
 }
-
-.reader-frame[data-size="3"] { --reader-left: min(3.25rem, 13vw); }
-.reader-frame[data-size="4"] { --reader-left: 1.75rem; }
 
 .reader {
   container-type: size;
@@ -264,7 +260,7 @@
 }
 
 .reader-content {
-  padding: 1.5rem var(--reader-right) 0.75rem var(--reader-left);
+  padding: 1.5rem var(--reader-side) 0.75rem;
   font-size: var(--reader-size);
   font-weight: 350;
   letter-spacing: -0.02em;
@@ -277,8 +273,8 @@
 
 .reader[data-mode="page"] .reader-content {
   height: 100cqh;
-  column-width: calc(100cqw - var(--reader-left) - var(--reader-right));
-  column-gap: calc(var(--reader-left) + var(--reader-right));
+  column-width: calc(100cqw - var(--reader-side) * 2);
+  column-gap: calc(var(--reader-side) * 2);
   column-fill: auto;
   transition: transform 180ms ease-out;
 }
@@ -329,14 +325,15 @@
 
 .reader-content h1 {
   font-size: 1.5em;
-  line-height: 1.95;
+  line-height: 1.55;
   text-wrap: balance;
 }
 
 .reader-content h2 {
   margin-top: 2em;
-  font-size: 1.15em;
-  line-height: 1.8;
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.6;
   text-wrap: balance;
 }
 
@@ -357,7 +354,7 @@
   margin-top: 0.5em;
 }
 
-/* 제목 밑줄. 종이책처럼 글자와 떨어뜨려 줄마다 긋는다. */
+/* 간지 제목의 밑줄. 본문에는 긋지 않는다. 종이책처럼 글자와 떨어뜨려 줄마다 긋는다. */
 .title-line {
   text-decoration: underline 1px;
   text-decoration-skip-ink: none;

@@ -10,7 +10,7 @@ export function ArticleTitle({ title }: { title: string }) {
             {text}
           </span>
         ) : (
-          <span key={role} className={role === "main" ? "title-line" : "title-side"}>
+          <span key={role} className={role === "main" ? undefined : "title-side"}>
             {text}
           </span>
         ),

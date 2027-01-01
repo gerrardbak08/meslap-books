@@ -123,10 +123,8 @@ function Line({ block, index, marks, role }: { block: Block; index: number; mark
     case "heading":
       return (
         <h2>
-          <span className="title-line">
-            {tag}
-            {content(block.c)}
-          </span>
+          {tag}
+          {content(block.c)}
         </h2>
       );
     case "sub":
