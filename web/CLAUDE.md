@@ -17,15 +17,20 @@ CLAUDE.md / DESIGN.md를 따라라. 토큰이나 컴포넌트에 없는 요소�
 | 화면을 아이폰 앱 틀에 넣기 | `npx cap sync ios` (Node 24 이상) |
 | 기존 앱에서 책 다시 가져오기 | `npm run import-books` |
 | 아이콘 파일 다시 만들기 | `npm run make-icons` (모양과 색은 `scripts/make-icons.mjs`, DESIGN.md의 아이콘) |
+| 표지 다시 만들기 | `npm run make-covers` (제목 줄과 영어 낱말은 `scripts/make-covers.mjs`, 색은 `globals.css`의 책 색. Playwright가 있는 컴퓨터에서) |
+| 명조 글꼴 다시 추리기 | `npm run make-fonts` (책에 새 글자가 생겼을 때. 빠진 글자는 `npm test`가 알려 준다) |
 
 ## 구조
 
 - `content/`: 책 내용과 소개 글(`about.json`). 직접 고치지 말고 기존 앱(`../books/`, `../index.html`)을 고친 뒤 `import-books`를 실행한다. `npm test`가 원본과 글자 단위로 대조한다.
 - `src/lib/books.ts`: 책 읽기(서버 전용). `src/lib/storage.ts`: 읽은 위치, 형광펜·메모·책갈피, 설정(기기에 저장).
+- `src/lib/parts.ts`: 책을 부로 끊어 읽기. 원고의 큰 묶음(`chapters`) 하나가 한 부다. "4부 7편 중 3편" 같은 표시와 제목, 부제 나누기도 여기 있다.
+- `src/lib/roles.ts`: 블로그 원고의 줄이 말씀인지, 출처인지, 차례인지 가려 모양을 정한다(`src/components/article-body.tsx`가 그린다). 글자는 바꾸지 않는다. 출처만 말씀 뒤로 옮겨 보여 주고, 블로그 머리글("박상혁 목사와 함께하는 신학 산책", "본문 |")만 화면에서 숨긴다.
 - `src/components/reader.tsx`: 쪽 나누기와 넘기기, 형광펜·책갈피. `src/lib/text-position.ts`: 글 속 위치(`문단:글자`) 계산.
+- `src/lib/sentences.ts`: 글을 문장으로 나누기. 본문은 문장마다 띄워 보여 준다.
 - `src/lib/search.ts`: 본문 검색. 웹은 서버(`src/app/api/search`)가, 앱은 기기(`src/lib/find.ts`)가 찾는다.
 - `src/lib/offline.ts`, `public/sw.js`: 인터넷 없이 읽기. 배포본마다 캐시를 따로 쓴다. 배포용 빌드에서만 켜진다.
-- `public/covers/{slug}.webp`: 표지(480×720). 책을 추가하면 표지도 넣는다.
+- `public/covers/{slug}.webp`: 표지(480×720). 책을 추가하면 `globals.css`에 책 색을, `make-covers.mjs`에 표지 글을 넣고 표지와 글꼴을 다시 만든다. 빠뜨리면 `npm test`가 멈춘다.
 - `src/lib/policy.ts`: 약관·정책 화면의 글(앱과 웹이 다르다). 로그인, 동기화, 결제처럼 받는 정보가 달라지는 기능을 넣을 때는 이 글과 `ios/App/App/PrivacyInfo.xcprivacy`(Apple이 읽는 개인정보 표시)부터 고친다.
 - 글의 `id`는 기존 앱과 같다. 기존 기록을 옮길 때 쓰므로 바꾸지 않는다.
 

@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* 제목과 말씀에 쓰는 본명조(Noto Serif KR). 책에 나오는 글자만 추려 담았다(scripts/make-fonts.mjs). */
+@font-face {
+  font-family: "Noto Serif KR Books";
+  src: url("./fonts/noto-serif-kr-books.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+}
+
 /* 모든 색과 크기는 여기에서만 정한다. 규칙은 DESIGN.md 참고. */
 :root,
 .light {
@@ -49,6 +57,42 @@
   --mark-pink: oklch(0.42 0.09 5);
 }
 
+/*
+ * 책 색. 표지의 두 색을 그대로 쓴다. ink는 글자(제목, 말씀), ground는 간지 바탕이다.
+ * 어두운 화면에서는 둘을 맞바꾸고, 바탕이 되는 색은 더 어둡게 한다. 종이 화면은 밝은 화면과 같다.
+ */
+[data-book="spirit-guide"] { --book-ink: #1f4032; --book-ground: #e3bfa6; }
+[data-book="spirit-secret"] { --book-ink: #74450f; --book-ground: #c3cfe0; }
+[data-book="blessed-church"] { --book-ink: #0f4f5c; --book-ground: #f0c6c0; }
+[data-book="blessed-family"] { --book-ink: #803323; --book-ground: #bcd0c4; }
+[data-book="prayer"] { --book-ink: #46306b; --book-ground: #dfcf8f; }
+[data-book="bible-guide"] { --book-ink: #2b2b2d; --book-ground: #d8d2c4; }
+[data-book="doctrine-god"] { --book-ink: #14285a; --book-ground: #e6c79c; }
+[data-book="doctrine-man"] { --book-ink: #5a3b30; --book-ground: #a9cdc9; }
+[data-book="doctrine-christ"] { --book-ink: #86182f; --book-ground: #cdd9da; }
+[data-book="doctrine-salvation"] { --book-ink: #4e5319; --book-ground: #e3c3d3; }
+[data-book="doctrine-spirit"] { --book-ink: #2a5a80; --book-ground: #f1ddad; }
+[data-book="doctrine-church"] { --book-ink: #6a2a5e; --book-ground: #c5d8b4; }
+[data-book="doctrine-last"] { --book-ink: #4a5264; --book-ground: #f1c0ab; }
+
+.dark [data-book="spirit-guide"] { --book-ink: #e3bfa6; --book-ground: #1b3b2e; }
+.dark [data-book="spirit-secret"] { --book-ink: #c3cfe0; --book-ground: #4f2900; }
+.dark [data-book="blessed-church"] { --book-ink: #f0c6c0; --book-ground: #003b47; }
+.dark [data-book="blessed-family"] { --book-ink: #bcd0c4; --book-ground: #5c1c0f; }
+.dark [data-book="prayer"] { --book-ink: #dfcf8f; --book-ground: #3b265d; }
+.dark [data-book="bible-guide"] { --book-ink: #d8d2c4; --book-ground: #2b2b2d; }
+.dark [data-book="doctrine-god"] { --book-ink: #e6c79c; --book-ground: #14285a; }
+.dark [data-book="doctrine-man"] { --book-ink: #a9cdc9; --book-ground: #482c23; }
+.dark [data-book="doctrine-christ"] { --book-ink: #cdd9da; --book-ground: #66021d; }
+.dark [data-book="doctrine-salvation"] { --book-ink: #e3c3d3; --book-ground: #363a12; }
+.dark [data-book="doctrine-spirit"] { --book-ink: #f1ddad; --book-ground: #0f3755; }
+.dark [data-book="doctrine-church"] { --book-ink: #c5d8b4; --book-ground: #521a48; }
+.dark [data-book="doctrine-last"] { --book-ink: #f1c0ab; --book-ground: #2e3442; }
+
+[data-book] {
+  --accent: var(--book-ink);
+}
+
 @theme inline {
   --color-*: initial;
   --color-background: var(--background);
@@ -64,7 +108,7 @@
   --color-mark-pink: var(--mark-pink);
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif;
   --font-book: "Gowun Batang", "Pretendard Variable", serif;
-  --font-mono: "DM Mono", ui-monospace, monospace;
+  --font-title: "Noto Serif KR Books", "Gowun Batang", serif;
   --container-app: 40rem;
   --spacing-bar: 3.5rem;
 }
@@ -188,18 +232,22 @@
 }
 
 /* 읽기 화면 본문 */
+/* 읽기 화면의 좌우 여백. 양쪽을 같게 두어 글이 화면 가운데에 놓인다. 위아래 줄도 같은 자리에 맞춘다. */
+.reader-frame {
+  --reader-side: 2rem;
+}
+
 .reader {
-  --gutter: 1.625rem;
   container-type: size;
   position: relative;
   overflow-x: clip;
 }
 
-.reader[data-size="0"] { --reader-size: 1rem; }
-.reader[data-size="1"] { --reader-size: 1.125rem; }
-.reader[data-size="2"] { --reader-size: 1.25rem; }
-.reader[data-size="3"] { --reader-size: 1.4375rem; }
-.reader[data-size="4"] { --reader-size: 1.625rem; }
+.reader-frame[data-size="0"] { --reader-size: 1rem; }
+.reader-frame[data-size="1"] { --reader-size: 1.125rem; }
+.reader-frame[data-size="2"] { --reader-size: 1.25rem; }
+.reader-frame[data-size="3"] { --reader-size: 1.4375rem; }
+.reader-frame[data-size="4"] { --reader-size: 1.625rem; }
 
 .reader[data-mode="scroll"] {
   overflow-y: auto;
@@ -212,9 +260,11 @@
 }
 
 .reader-content {
-  padding: 0.75rem var(--gutter);
+  padding: 1.5rem var(--reader-side) 0.75rem;
   font-size: var(--reader-size);
-  line-height: 1.85;
+  font-weight: 350;
+  letter-spacing: -0.02em;
+  line-height: 2.15;
 }
 
 .reader[data-font="batang"] .reader-content {
@@ -223,14 +273,25 @@
 
 .reader[data-mode="page"] .reader-content {
   height: 100cqh;
-  column-width: calc(100cqw - var(--gutter) * 2);
-  column-gap: calc(var(--gutter) * 2);
+  column-width: calc(100cqw - var(--reader-side) * 2);
+  column-gap: calc(var(--reader-side) * 2);
   column-fill: auto;
   transition: transform 180ms ease-out;
 }
 
-.reader-content > * + * {
-  margin-top: 1em;
+.reader-content > * + *,
+.opening-verse > * + *,
+.sentence + .sentence {
+  margin-top: 1.15em;
+}
+
+/* 문장마다 한 덩어리로 띄운다. 짧은 문장은 두 쪽에 걸치지 않는다. */
+.sentence {
+  display: block;
+}
+
+.sentence:not([data-long]) {
+  break-inside: avoid;
 }
 
 .reader-content :is(h1, h2, h3) {
@@ -239,30 +300,76 @@
   line-height: 1.4;
 }
 
-/* 글마다 첫 쪽은 책의 장 표제지처럼 위를 비운다. */
+/* 첫 쪽에는 제목을 위에, 글을 여는 말씀을 아래에 둔다. 높이는 reader.tsx의 fitOpening이 맞춘다. */
 .reader-content .opening {
-  padding-block: 6cqh 1rem;
+  padding-top: 5cqh;
   break-inside: avoid;
 }
 
+.reader-content > .opening + * {
+  margin-top: 2.5rem;
+}
+
+.reader-content[data-opening="page"] > .opening-verse + * {
+  margin-top: 0;
+  break-before: column;
+}
+
+/* 제목과 말씀은 책 색 명조, 목사님의 글은 검정이다. 크기는 모두 em이라 글자 크기 설정을 따른다. */
+.reader-content :is(h1, h2, h3, .outline-line, .number-line, .pull-quote) {
+  color: var(--book-ink);
+  font-family: var(--font-title);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
 .reader-content h1 {
-  margin-top: 0.5em;
-  font-size: 1.75em;
-  font-weight: 700;
-  line-height: 1.35;
+  font-size: 1.5em;
+  line-height: 1.55;
   text-wrap: balance;
 }
 
 .reader-content h2 {
   margin-top: 2em;
-  font-size: 1.2em;
-  font-weight: 700;
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.6;
+  text-wrap: balance;
 }
 
 .reader-content h3 {
-  margin-top: 1.6em;
-  font-size: 1.05em;
-  font-weight: 700;
+  margin-top: 2.4em;
+  font-size: 1.06em;
+  line-height: 1.8;
+}
+
+/* "1 계획"처럼 번호가 붙은 짧은 줄. 여럿이 이어지면 목록처럼 붙인다. */
+.reader-content .number-line {
+  margin-top: 2em;
+  font-weight: 600;
+  break-after: avoid;
+}
+
+.reader-content .number-line + .number-line {
+  margin-top: 0.5em;
+}
+
+/* 간지 제목의 밑줄. 본문에는 긋지 않는다. 종이책처럼 글자와 떨어뜨려 줄마다 긋는다. */
+.title-line {
+  text-decoration: underline 1px;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 0.42em;
+}
+
+.reader-content h1 > .title-side {
+  display: block;
+  margin-top: 0.75em;
+  font-size: 0.7em;
+  line-height: 1.6;
+}
+
+.reader-content h1 > .title-side:first-child {
+  margin-top: 0;
 }
 
 .reader-content :is(p, li) {
@@ -270,10 +377,10 @@
   widows: 2;
 }
 
-/* 전자책처럼 글자 단위로 줄을 바꿔 양쪽 끝을 고르게 맞춘다. */
-.reader-content :is(p, li, blockquote) {
-  text-align: justify;
-  word-break: normal;
+/* 낱말이 줄 끝에서 잘리지 않게 하고, 낱말 사이는 늘이지 않는다. */
+.reader-content {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .reader-content mark {
@@ -311,16 +418,81 @@
   padding-left: 1.25em;
 }
 
-.reader-content .scripture {
-  padding: 1em;
-  border-radius: 0.5rem;
-  background: var(--surface);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+.reader-content .lead-line {
+  font-weight: 700;
+}
+
+.reader-content .outline-line {
+  line-height: 1.7;
+}
+
+.reader-content .outline-line + .outline-line {
+  margin-top: 0.5em;
 }
 
 .reader-content .pull-quote {
-  color: var(--accent);
-  font-size: 1.1em;
-  font-weight: 700;
+  font-weight: 600;
+}
+
+/* 말씀은 책 색 명조로 구분하고, 출처는 종이책처럼 말씀 뒤에 작게 둔다. */
+.reader-content .verse {
+  color: var(--book-ink);
+  font-family: var(--font-title);
+  font-weight: 600;
+  line-height: 2.1;
+}
+
+.reader-content .verse-ref {
+  display: block;
+  margin-top: 0.9em;
+  color: var(--book-ink);
+  font-family: var(--font-title);
+  font-size: 0.78em;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.reader-content .verse + .verse-ref,
+.reader-content .verse > .verse-ref {
+  break-before: avoid;
+}
+
+/* 절 번호. 줄 높이에 영향을 주지 않는다. */
+.reader-content sup {
+  margin-right: 0.15em;
+  font-family: var(--font-sans);
+  font-size: 0.6em;
+  line-height: 0;
+  vertical-align: 0.5em;
+}
+
+/* 간지. 부가 시작될 때 화면을 책 색으로 채운다. 그림은 두지 않는다. */
+.part-opener {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(env(safe-area-inset-top) + 3.5rem) 1.25rem calc(env(safe-area-inset-bottom) + 2.5rem)
+    calc(100% * 28 / 120);
+  overflow-y: auto;
+  background: var(--book-ground);
+  color: var(--book-ink);
+}
+
+.part-opener :is(.part-name, .part-side) {
+  font-family: var(--font-title);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.part-opener .part-name {
+  margin-top: 1.5rem;
+  font-size: 1.75rem;
+  line-height: 1.9;
+}
+
+.part-opener .part-side {
+  margin-top: 0.875rem;
+  font-size: 1.125rem;
 }

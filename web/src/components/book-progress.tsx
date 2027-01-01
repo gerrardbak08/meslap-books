@@ -5,9 +5,9 @@ import { ProgressBar } from "@/components/progress-bar";
 import { buttonVariants } from "@/components/ui/button";
 import { readingStore } from "@/lib/storage";
 
-export function BookProgress({ slug, count }: { slug: string; count: number }) {
+export function BookProgress({ slug, parts, count }: { slug: string; parts: number; count: number }) {
   const done = readingStore.use().finished[slug]?.length ?? 0;
-  if (done === 0) return <p className="mt-4 text-sm text-muted-foreground">모두 {count}편</p>;
+  if (done === 0) return <p className="mt-4 text-sm text-muted-foreground">모두 {parts}부 {count}편</p>;
   const percent = Math.round((done / count) * 100);
   return (
     <div className="mt-4 flex items-center gap-3 text-sm text-muted-foreground">

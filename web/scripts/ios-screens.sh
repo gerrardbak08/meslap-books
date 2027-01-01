@@ -257,7 +257,11 @@ sample() {
   esac
 }
 
-FIRST=$(node -e 'console.log(require(process.argv[1]).chapters[0].articles[0].id)' "$WEB/content/books/prayer.json")
+# 책, 부, 편의 차례로 글 번호를 찾는다. 부의 첫 글을 처음 열면 간지가 먼저 나오므로, 본문은 둘째 글로 찍는다.
+article() { node -e 'console.log(require(process.argv[1]).chapters[process.argv[2] - 1].articles[process.argv[3] - 1].id)' "$WEB/content/books/$1.json" "$2" "$3"; }
+FIRST=$(article prayer 1 2)
+OPENER=$(article doctrine-salvation 7 1)
+SALVATION=$(article doctrine-salvation 4 3)
 
 xcrun simctl ui "$UDID" appearance light
 # 기기를 켠 직후에는 아이폰의 안내 알림이 화면 위를 가릴 때가 있다. 처음에 오래 기다리고,
@@ -274,6 +278,10 @@ shot 03-reader-first "/books/prayer/$FIRST"
 shot 04-reader "/books/prayer/$FIRST"
 # 기기 설정과 앱에서 고른 화면 색이 다를 때도 맨 위 시계 글자가 바탕과 구별되어야 한다.
 THEME=dark shot 12-dark-on-light-phone "/books/prayer/$FIRST"
+THEME=light shot 17-part-opener "/books/doctrine-salvation/$OPENER"
+shot 18-salvation "/books/doctrine-salvation/$SALVATION"
+shot 19-salvation-book /books/doctrine-salvation
+THEME=dark shot 20-part-opener-dark "/books/doctrine-salvation/$OPENER"
 
 # 기록 보관 확인. 지금 기기는 밝은 모양이고, 앱에서는 어두운 색을 골라 두었다.
 # 아이폰이 저장 공간을 정리한 것처럼 화면 쪽 저장소를 지우고 다시 연다.

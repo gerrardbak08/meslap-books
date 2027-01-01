@@ -16,8 +16,8 @@ const SIZES: Option<number>[] = [
   { value: 4, label: "가장 크게", sample: <span className="text-3xl">가</span> },
 ];
 const FONTS: Option<ReaderSettings["font"]>[] = [
-  { value: "batang", label: "바탕체", sample: <span className="font-book text-lg">바탕체</span> },
   { value: "gothic", label: "고딕체", sample: <span className="text-lg">고딕체</span> },
+  { value: "batang", label: "바탕체", sample: <span className="font-book text-lg">바탕체</span> },
 ];
 const MODES: Option<ReaderSettings["mode"]>[] = [
   { value: "page", label: "페이지 넘기기" },

@@ -43,7 +43,7 @@ export const ICON_FILES = [
 const clamp = (value) => Math.min(1, Math.max(0, value));
 
 /** oklch 색을 그림 파일에 적는 색(sRGB, 0~255)으로 바꾼다. */
-function fromOklch(lightness, chroma, hue) {
+export function fromOklch(lightness, chroma, hue) {
   const a = chroma * Math.cos((hue * Math.PI) / 180);
   const b = chroma * Math.sin((hue * Math.PI) / 180);
   const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;

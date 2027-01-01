@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArticleBody } from "@/components/article-body";
+import { ArticleTitle } from "@/components/article-title";
 import { Reader } from "@/components/reader";
 import { getBook, getBooks } from "@/lib/books";
+import { partsOf } from "@/lib/parts";
 
 type Props = { params: Promise<{ slug: string; id: string }> };
 
@@ -41,14 +43,16 @@ export default async function ArticlePage({ params }: Props) {
       bookTitle={book.title}
       id={article.id}
       title={article.title}
-      chapterTitle={chapter.title}
+      part={partsOf(book.chapters)[book.chapters.indexOf(chapter)]!}
       prevId={prevId}
       nextId={nextId}
     >
-      <header className="opening">
-        <h1 data-unit="title">{article.title}</h1>
-      </header>
-      <ArticleBody slug={book.slug} articleId={article.id} blocks={article.blocks} />
+      <ArticleBody
+        slug={book.slug}
+        articleId={article.id}
+        title={<ArticleTitle title={article.title} />}
+        blocks={article.blocks}
+      />
       <footer data-unit="end" className="border-t pt-4 font-sans text-sm text-muted-foreground">
         <p>
           <time dateTime={article.date.replaceAll(".", "-")}>{article.date}</time>{" "}

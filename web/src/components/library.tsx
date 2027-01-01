@@ -3,19 +3,24 @@
 import { CircleCheck, Search } from "lucide-react";
 import Link from "next/link";
 import { BookCover } from "@/components/book-cover";
+import { PartProgress } from "@/components/part-progress";
 import { ProgressBar } from "@/components/progress-bar";
 import { buttonVariants } from "@/components/ui/button";
 import type { BookMeta } from "@/lib/books";
+import { placeIn, type Part } from "@/lib/parts";
 import { groupByShelf } from "@/lib/shelves";
 import { readingStore } from "@/lib/storage";
 
-function CurrentBook({ books }: { books: BookMeta[] }) {
+type Parts = Record<string, Part[]>;
+
+function CurrentBook({ books, parts }: { books: BookMeta[]; parts: Parts }) {
   const { last, finished } = readingStore.use();
   const book = books.find(({ slug }) => slug === last?.slug) ?? books[0];
   if (!book) return null;
   const resume = last?.slug === book.slug ? last : null;
   const done = finished[book.slug]?.length ?? 0;
   const percent = Math.round((done / book.count) * 100);
+  const place = resume && placeIn(parts[book.slug] ?? [], resume.id);
 
   return (
     <section aria-label={resume ? "읽던 책" : "첫 책"} className="flex gap-4.5 px-5 pt-3 pb-7">
@@ -25,13 +30,22 @@ function CurrentBook({ books }: { books: BookMeta[] }) {
         <h2 className="mt-1.5 line-clamp-3 text-xl leading-snug font-bold tracking-tight">{book.title}</h2>
         <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{resume ? resume.title : book.subtitle}</p>
         <div className="mt-auto pt-3">
-          <p className="mb-2 flex justify-between text-sm text-muted-foreground">
-            <span>{done > 0 ? `${book.count}편 중 ${done}편` : `${book.count}편`}</span>
-            {done > 0 && <span className="font-bold text-accent">{percent}%</span>}
-          </p>
-          <div className="flex">
-            <ProgressBar percent={percent} />
-          </div>
+          {place ? (
+            <>
+              <p className="mb-2 text-sm font-semibold">{place.label}</p>
+              <PartProgress ids={place.part.ids} finished={finished[book.slug] ?? []} current={resume.id} />
+            </>
+          ) : (
+            <>
+              <p className="mb-2 flex justify-between text-sm text-muted-foreground">
+                <span>{done > 0 ? `${book.count}편 중 ${done}편` : `${book.count}편`}</span>
+                {done > 0 && <span className="font-bold text-accent">{percent}%</span>}
+              </p>
+              <div className="flex">
+                <ProgressBar percent={percent} />
+              </div>
+            </>
+          )}
           <Link
             href={resume ? `/books/${resume.slug}/${resume.id}` : `/books/${book.slug}`}
             className={buttonVariants({ className: "mt-4 w-full" })}
@@ -71,7 +85,7 @@ function Shelf({ title, books }: { title: string; books: BookMeta[] }) {
   );
 }
 
-export function Library({ books }: { books: BookMeta[] }) {
+export function Library({ books, parts }: { books: BookMeta[]; parts: Parts }) {
   return (
     <>
       <header className="pt-safe">
@@ -82,7 +96,7 @@ export function Library({ books }: { books: BookMeta[] }) {
           </Link>
         </div>
       </header>
-      <CurrentBook books={books} />
+      <CurrentBook books={books} parts={parts} />
       {groupByShelf(books).map((shelf) => (
         <Shelf key={shelf.title} {...shelf} />
       ))}
